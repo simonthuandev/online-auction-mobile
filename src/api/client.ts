@@ -182,16 +182,18 @@ export function normalizeApiError(error: AxiosError<ApiErrorEnvelope> | Error): 
     }
 
     // Gateway rejection with empty body or non-JSON body
-    let fallbackMessage = error.message || 'Network error';
-    if (status === 401) fallbackMessage = 'Unauthenticated session';
-    else if (status === 403) fallbackMessage = 'Access forbidden';
-    else if (status === 404) fallbackMessage = 'Resource not found';
-    else if (status === 409) fallbackMessage = 'Data conflict occurred';
+    let fallbackMessage = 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.';
+    if (status === 401) fallbackMessage = 'Phiên đăng nhập hết hạn, vui lòng đăng nhập lại';
+    else if (status === 403) fallbackMessage = 'Bạn không có quyền thực hiện thao tác này';
+    else if (status === 404) fallbackMessage = 'Không tìm thấy dữ liệu yêu cầu';
+    else if (status === 409) fallbackMessage = 'Dữ liệu bị xung đột, vui lòng tải lại';
+    else if (status && status >= 500) fallbackMessage = 'Máy chủ đang gặp sự cố, vui lòng thử lại sau';
+    else if (status) fallbackMessage = error.message || 'Đã xảy ra lỗi không mong muốn';
 
     return new AppApiError(fallbackMessage, `HTTP_${status || 'NETWORK_ERROR'}`, status);
   }
 
-  return new AppApiError(error.message || 'Unknown error occurred');
+  return new AppApiError(error.message || 'Đã xảy ra lỗi không xác định');
 }
 
 export default apiClient;

@@ -25,7 +25,10 @@ export function parseVnd(value: string | bigint | number): bigint {
   return BigInt(trimmed);
 }
 
-export function formatVnd(value: string | bigint | number): string {
+export function formatVnd(value: string | bigint | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') {
+    return '0 ₫';
+  }
   try {
     const bi = parseVnd(value);
     const formatted = bi.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');

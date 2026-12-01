@@ -1,10 +1,17 @@
 import { AppState, AppStateStatus } from 'react-native';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { io, Socket } from 'socket.io-client';
+import type { QueryClient } from '@tanstack/react-query';
 import { tokenStorage } from '../storage/tokenStorage';
 import { onTokenRefreshed, onUnauthorized } from '../api/client';
 import { queryClient as defaultQueryClient } from './queryClient';
-import type { QueryClient } from '@tanstack/react-query';
+import { store } from '../store';
+import { clearAuth } from '../store/authSlice';
+import {
+  setAuctionSocketStatus,
+  setNotifSocketStatus,
+  setOffline,
+} from '../store/uiSlice';
 
 export const SOCKET_AUCTION_URL =
   process.env.EXPO_PUBLIC_SOCKET_AUCTION_URL || 'http://localhost:3003/auctions';
@@ -34,7 +41,9 @@ export const notifSocket: Socket = io(SOCKET_NOTIF_URL, {
 });
 
 /**
- * Connect both sockets using current accessToken stored in SecureStore
+ * Connect sockets using current accessToken stored in SecureStore.
+ * - /auctions allows both authenticated and guest read-only connections.
+ * - /notifications strictly requires an accessToken (never connect as guest).
  */
 export async function connectSockets(): Promise<void> {
   const token = await tokenStorage.getAccessToken();
@@ -48,10 +57,18 @@ export async function connectSockets(): Promise<void> {
   }
 
   if (!auctionSocket.connected) {
+    store.dispatch(setAuctionSocketStatus('connecting'));
     auctionSocket.connect();
   }
-  if (!notifSocket.connected) {
-    notifSocket.connect();
+
+  if (token) {
+    if (!notifSocket.connected) {
+      store.dispatch(setNotifSocketStatus('connecting'));
+      notifSocket.connect();
+    }
+  } else if (notifSocket.connected) {
+    notifSocket.disconnect();
+    store.dispatch(setNotifSocketStatus('disconnected'));
   }
 }
 
@@ -61,10 +78,12 @@ export async function connectSockets(): Promise<void> {
 export function disconnectSockets(): void {
   auctionSocket.disconnect();
   notifSocket.disconnect();
+  store.dispatch(setAuctionSocketStatus('disconnected'));
+  store.dispatch(setNotifSocketStatus('disconnected'));
 }
 
 /**
- * Reconnect both sockets with updated token and sync queries
+ * Reconnect sockets with updated token and sync queries
  */
 export async function reconnectSockets(qc?: QueryClient): Promise<void> {
   const targetClient = qc || defaultQueryClient;
@@ -75,11 +94,28 @@ export async function reconnectSockets(qc?: QueryClient): Promise<void> {
 
 /**
  * Sets up listeners for AppState (background -> active) and NetInfo (offline -> online),
- * and handles token refresh/logout socket synchronization.
+ * syncs socket/offline states to Redux, and handles token refresh/logout synchronization.
  */
 export function setupSocketAutoReconnect(qc: QueryClient = defaultQueryClient): () => void {
   let currentAppState: string = AppState.currentState || 'active';
-  let isWasOffline = false;
+  let wasOffline = false;
+  let lastOfflineState: boolean | null = null;
+
+  const handleAuctionConnect = () => store.dispatch(setAuctionSocketStatus('connected'));
+  const handleAuctionDisconnect = () => store.dispatch(setAuctionSocketStatus('disconnected'));
+  const handleAuctionError = () => store.dispatch(setAuctionSocketStatus('disconnected'));
+
+  const handleNotifConnect = () => store.dispatch(setNotifSocketStatus('connected'));
+  const handleNotifDisconnect = () => store.dispatch(setNotifSocketStatus('disconnected'));
+  const handleNotifError = () => store.dispatch(setNotifSocketStatus('disconnected'));
+
+  auctionSocket.on('connect', handleAuctionConnect);
+  auctionSocket.on('disconnect', handleAuctionDisconnect);
+  auctionSocket.on('connect_error', handleAuctionError);
+
+  notifSocket.on('connect', handleNotifConnect);
+  notifSocket.on('disconnect', handleNotifDisconnect);
+  notifSocket.on('connect_error', handleNotifError);
 
   // 1. Listen for AppState changes
   const appStateSubscription = AppState.addEventListener('change', async (nextState: AppStateStatus) => {
@@ -90,7 +126,6 @@ export function setupSocketAutoReconnect(qc: QueryClient = defaultQueryClient): 
     currentAppState = nextState;
 
     if (isReturningToActive) {
-      console.log('[socket] App entered foreground, reconnecting sockets and invalidating queries...');
       await reconnectSockets(qc);
     }
   });
@@ -98,12 +133,17 @@ export function setupSocketAutoReconnect(qc: QueryClient = defaultQueryClient): 
   // 2. Listen for Network status changes
   const netInfoUnsubscribe = NetInfo.addEventListener(async (state: NetInfoState) => {
     const isOnline = Boolean(state.isConnected && state.isInternetReachable !== false);
+    const isOffline = !isOnline;
 
-    if (!isOnline) {
-      isWasOffline = true;
-    } else if (isWasOffline) {
-      isWasOffline = false;
-      console.log('[socket] Network recovered, reconnecting sockets and invalidating queries...');
+    if (lastOfflineState !== isOffline) {
+      lastOfflineState = isOffline;
+      store.dispatch(setOffline(isOffline));
+    }
+
+    if (isOffline) {
+      wasOffline = true;
+    } else if (wasOffline) {
+      wasOffline = false;
       await reconnectSockets(qc);
     }
   });
@@ -118,17 +158,28 @@ export function setupSocketAutoReconnect(qc: QueryClient = defaultQueryClient): 
     }
     if (notifSocket.connected) {
       notifSocket.disconnect().connect();
+    } else {
+      store.dispatch(setNotifSocketStatus('connecting'));
+      notifSocket.connect();
     }
   });
 
   // 4. Listen for unauthorized / forced logout
   const unsubscribeUnauthorized = onUnauthorized(() => {
+    store.dispatch(clearAuth());
     disconnectSockets();
     qc.clear();
   });
 
-  // Return comprehensive cleanup function
   return () => {
+    auctionSocket.off('connect', handleAuctionConnect);
+    auctionSocket.off('disconnect', handleAuctionDisconnect);
+    auctionSocket.off('connect_error', handleAuctionError);
+
+    notifSocket.off('connect', handleNotifConnect);
+    notifSocket.off('disconnect', handleNotifDisconnect);
+    notifSocket.off('connect_error', handleNotifError);
+
     appStateSubscription.remove();
     netInfoUnsubscribe();
     unsubscribeTokenRefreshed();
