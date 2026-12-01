@@ -29,12 +29,12 @@
 | Hạng mục | Web (`online-auction-web`) | Mobile (`online-auction-mobile`) | Lý do chọn |
 | --- | --- | --- | --- |
 | **Core** | **Vite + React (Function + Hooks) + TypeScript** | **Expo (Managed Workflow) + React Native + TypeScript** | Build nhanh, TypeScript phát hiện ngay điểm gãy khi Backend sửa contract |
-| **Styling** | **Tailwind CSS** + `lucide-react` | **NativeWind** *(hoặc `StyleSheet` chuẩn theo sở trường TV3)* | Tailwind thay Bootstrap vì màn đấu giá realtime cần tùy biến badge, countdown, highlight nhảy giá linh hoạt và gọn nhẹ |
+| **Styling & UI** | **Tailwind CSS** + `lucide-react` + `sonner` | **`StyleSheet` + `src/theme/`** (`DESIGN.md` 9 màu & font `Plus Jakarta Sans`/`JetBrains Mono`) + `lucide-react-native` + `react-native-toast-message` + `expo-image` | Web dùng Tailwind cho responsive nhanh; Mobile dùng `StyleSheet` + theme tokens ổn định tuyệt đối trên Expo SDK 58 / RN 0.88 |
 | **Routing** | **React Router (`react-router-dom` v6/v7)** | **React Navigation** (Native Stack + Bottom Tabs) | Chuẩn hiện đại, hỗ trợ Route Guard theo role và Deep Linking dễ dàng |
 | **Server State** | **TanStack Query (React Query)** | **TanStack Query (React Query)** | Quản lý cache, phân trang, infinite scroll, refetch khi reconnect; tránh nhồi dữ liệu API vào Redux |
-| **Client State** | **Redux Toolkit (RTK)** *(gọn: `auth`, `socketStatus`, `ui`)* | **Redux Toolkit (RTK)** *(hoặc Context nhẹ cho `auth`)* | Đúng định hướng nhóm, giữ store tinh gọn, đồng nhất giữa Web và Mobile |
+| **Client State** | **Redux Toolkit (RTK)** *(gọn: `auth`, `socketStatus`, `ui`)* | **Redux Toolkit (RTK)** *(gọn: `auth`, `ui`, socketStatus, unreadCount)* | Đúng định hướng nhóm, giữ store tinh gọn, đồng nhất giữa Web và Mobile |
 | **HTTP & Realtime** | **Axios** + **`socket.io-client`** | **Axios** + **`socket.io-client`** | Dễ gắn interceptor single-flight refresh token và header `Idempotency-Key` |
-| **Form & Validate** | **React Hook Form + Zod** | **React Hook Form + Zod** | Chia sẻ được schema validate (tiền nguyên dương, URL ảnh, thời gian) giữa Web & Mobile |
+| **Form & Validate** | **React Hook Form + Zod** | **React Hook Form + `@hookform/resolvers` + Zod** | Chia sẻ được schema validate (tiền nguyên dương, URL ảnh, thời gian) giữa Web & Mobile |
 | **Contract Sync** | **`openapi-typescript`** | **`openapi-typescript`** (dùng chung file sinh từ OpenAPI) | Chìa khóa để maintain: khi BE thay đổi API, chạy 1 lệnh sync types → TypeScript báo đỏ chính xác những chỗ cần cập nhật |
 
 ### 1.3 Cấu trúc thư mục chuẩn (Feature-based, đồng bộ giữa 2 repo)

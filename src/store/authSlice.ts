@@ -1,10 +1,12 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
+export type UserRole = 'USER' | 'SELLER' | 'ADMIN';
+
 export interface AuthUser {
   id: string;
   email: string;
-  name?: string;
-  role: 'BUYER' | 'SELLER' | 'ADMIN';
+  name: string;
+  role: UserRole;
   avatarUrl?: string | null;
   isActive?: boolean;
 }

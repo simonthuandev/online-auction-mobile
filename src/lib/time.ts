@@ -11,10 +11,11 @@ export function toUtcIso(date: Date | string | number = new Date()): string {
   return d.toISOString();
 }
 
-export function formatLocalTime(isoString: string): string {
+export function formatLocalTime(isoString: string | null | undefined): string {
+  if (!isoString) return 'Chưa cập nhật';
   try {
     const d = new Date(isoString);
-    if (isNaN(d.getTime())) return 'N/A';
+    if (isNaN(d.getTime())) return 'Chưa cập nhật';
 
     return new Intl.DateTimeFormat('vi-VN', {
       timeZone: 'Asia/Ho_Chi_Minh',
@@ -27,7 +28,7 @@ export function formatLocalTime(isoString: string): string {
       hour12: false,
     }).format(d);
   } catch {
-    return 'N/A';
+    return 'Chưa cập nhật';
   }
 }
 
