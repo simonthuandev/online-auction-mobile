@@ -21,7 +21,7 @@ export type RootStackParamList = {
   ProductDetail: { productId: string };
   AuctionRoom: { auctionId: string };
   OrderDetail: { orderId: string };
-  PaymentReturn?: { status?: string; orderId?: string; vnp_ResponseCode?: string };
+  PaymentReturn: { status?: string; orderId?: string; vnp_ResponseCode?: string } | undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProps<

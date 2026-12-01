@@ -1,12 +1,15 @@
 import React from 'react';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { ArrowLeft } from 'lucide-react-native';
 import type { RootStackParamList } from './types';
 import MainTabNavigator from './MainTabNavigator';
 import AuthNavigator from './AuthNavigator';
-import ProductDetailScreen from '../screens/ProductDetailScreen';
-import AuctionRoomScreen from '../screens/AuctionRoomScreen';
-import OrderDetailScreen from '../screens/OrderDetailScreen';
-import PaymentReturnScreen from '../screens/PaymentReturnScreen';
+import ProductDetailScreen from '../features/products/screens/ProductDetailScreen';
+import AuctionRoomScreen from '../features/auctions/screens/AuctionRoomScreen';
+import OrderDetailScreen from '../features/orders/screens/OrderDetailScreen';
+import PaymentReturnScreen from '../features/payments/screens/PaymentReturnScreen';
+import { colors, fontFamily, layout } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -14,11 +17,31 @@ export default function RootNavigator() {
   return (
     <Stack.Navigator
       initialRouteName="MainTabs"
-      screenOptions={{
-        headerTitleAlign: 'center',
-        headerTintColor: '#0F172A',
-        headerBackTitle: 'Quay lại',
-      }}
+      screenOptions={({ navigation }) => ({
+        headerTitleAlign: 'left',
+        headerShadowVisible: false,
+        headerStyle: {
+          backgroundColor: colors.surface,
+        },
+        headerTitleStyle: {
+          fontFamily: fontFamily.sansBold,
+          fontSize: 17,
+          color: colors.ink,
+        },
+        headerTintColor: colors.ink,
+        headerBackVisible: false,
+        headerLeft: ({ canGoBack }) =>
+          canGoBack ? (
+            <TouchableOpacity
+              accessibilityLabel="Quay lại"
+              onPress={() => navigation.goBack()}
+              style={styles.backButton}
+              activeOpacity={0.75}
+            >
+              <ArrowLeft size={20} color={colors.ink} strokeWidth={1.5} />
+            </TouchableOpacity>
+          ) : null,
+      })}
     >
       <Stack.Screen
         name="MainTabs"
@@ -33,23 +56,34 @@ export default function RootNavigator() {
       <Stack.Screen
         name="ProductDetail"
         component={ProductDetailScreen}
-        options={{ title: 'Chi Tiết Sản Phẩm' }}
+        options={{ title: 'Chi tiết sản phẩm' }}
       />
       <Stack.Screen
         name="AuctionRoom"
         component={AuctionRoomScreen}
-        options={{ title: 'Phòng Đấu Giá' }}
+        options={{ title: 'Phòng đấu giá' }}
       />
       <Stack.Screen
         name="OrderDetail"
         component={OrderDetailScreen}
-        options={{ title: 'Chi Tiết Đơn Hàng' }}
+        options={{ title: 'Chi tiết đơn hàng' }}
       />
       <Stack.Screen
         name="PaymentReturn"
         component={PaymentReturnScreen}
-        options={{ title: 'Kết Quả Thanh Toán' }}
+        options={{ title: 'Kết quả thanh toán' }}
       />
     </Stack.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  backButton: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -8,
+    marginRight: 4,
+  },
+});
