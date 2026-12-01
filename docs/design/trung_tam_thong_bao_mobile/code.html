@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AuctionHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{colors:{canvas:'#F7F6F2',surface:'#FFFFFF',stone:'#EFECE6',ink:'#141413',muted:'#5C5C58',hairline:'#E2DFD7',vermilion:'#D9381E',emerald:'#15803D',amber:'#B45309'},fontFamily:{sans:['"Plus Jakarta Sans"','system-ui','sans-serif'],mono:['"JetBrains Mono"','ui-monospace','monospace']}}}}</script>
+<style>
+html{font-size:15px}body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#F7F6F2;color:#141413;line-height:1.5;-webkit-font-smoothing:antialiased}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-lucide]{width:1em;height:1em;stroke-width:1.5}
+.flash{border-color:#D9381E!important;transition:border-color .15s ease-out}
+.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+</style></head>
+<body class="bg-stone"><div id="app" class="relative mx-auto w-full max-w-[412px] min-h-[100dvh] bg-canvas sm:border-x border-hairline flex flex-col"><header class="sticky top-0 z-40 h-14 bg-surface border-b border-hairline px-4 flex items-center gap-1"><h1 class="text-base font-bold tracking-[-0.01em] flex-1 truncate">Thông báo</h1></header><main class="flex-1 flex flex-col"><div class="px-4 pt-4 pb-1"><p class="text-sm text-muted"><span class="num" id="unreadCnt">3</span> thông báo chưa đọc</p></div>
+<ul class="px-4 py-3 flex flex-col gap-3" id="nlist"><li><button class="notif w-full text-left bg-surface border border-hairline rounded-lg p-4 flex gap-3 min-h-[56px]" data-unread="1">
+<span class="w-10 h-10 rounded-lg bg-stone flex items-center justify-center shrink-0"><i data-lucide="gavel" class="w-5 h-5"></i></span>
+<span class="flex-1 min-w-0"><span class="flex items-start gap-2"><span class="ttl flex-1 text-sm font-bold">Bạn đã thắng phiên #AUC-8891</span><span class="dotu w-2 h-2 mt-1.5 rounded-full bg-vermilion shrink-0 "></span></span>
+<span class="body hidden text-sm text-muted mt-1">Chúc mừng! Bạn thắng Rolex Submariner Date 16610 với giá 15.500.000 ₫. Vui lòng thanh toán COD cho đơn #ORD-2026-98412.</span><span class="block text-xs text-muted mt-1">5 phút trước</span></span></button></li><li><button class="notif w-full text-left bg-surface border border-hairline rounded-lg p-4 flex gap-3 min-h-[56px]" data-unread="1">
+<span class="w-10 h-10 rounded-lg bg-stone flex items-center justify-center shrink-0"><i data-lucide="trending-up" class="w-5 h-5"></i></span>
+<span class="flex-1 min-w-0"><span class="flex items-start gap-2"><span class="ttl flex-1 text-sm font-bold">Bạn bị vượt giá</span><span class="dotu w-2 h-2 mt-1.5 rounded-full bg-vermilion shrink-0 "></span></span>
+<span class="body hidden text-sm text-muted mt-1">Có người đặt giá cao hơn ở phiên #AUC-8891. Giá hiện tại 15.500.000 ₫, bước giá 500.000 ₫.</span><span class="block text-xs text-muted mt-1">1 giờ trước</span></span></button></li><li><button class="notif w-full text-left bg-surface border border-hairline rounded-lg p-4 flex gap-3 min-h-[56px]" data-unread="1">
+<span class="w-10 h-10 rounded-lg bg-stone flex items-center justify-center shrink-0"><i data-lucide="clock" class="w-5 h-5"></i></span>
+<span class="flex-1 min-w-0"><span class="flex items-start gap-2"><span class="ttl flex-1 text-sm font-bold">Phiên sắp kết thúc</span><span class="dotu w-2 h-2 mt-1.5 rounded-full bg-vermilion shrink-0 "></span></span>
+<span class="body hidden text-sm text-muted mt-1">Phiên #AUC-8891 sẽ kết thúc trong 15 phút. Hãy kiểm tra lại giá của bạn.</span><span class="block text-xs text-muted mt-1">2 giờ trước</span></span></button></li><li><button class="notif w-full text-left bg-surface border border-hairline rounded-lg p-4 flex gap-3 min-h-[56px]" data-unread="0">
+<span class="w-10 h-10 rounded-lg bg-stone flex items-center justify-center shrink-0"><i data-lucide="receipt" class="w-5 h-5"></i></span>
+<span class="flex-1 min-w-0"><span class="flex items-start gap-2"><span class="ttl flex-1 text-sm font-medium">Đơn hàng đã thanh toán</span><span class="dotu w-2 h-2 mt-1.5 rounded-full bg-vermilion shrink-0 hidden"></span></span>
+<span class="body hidden text-sm text-muted mt-1">Đơn #ORD-2026-97105 đã được xác nhận thanh toán.</span><span class="block text-xs text-muted mt-1">Hôm qua</span></span></button></li><li><button class="notif w-full text-left bg-surface border border-hairline rounded-lg p-4 flex gap-3 min-h-[56px]" data-unread="0">
+<span class="w-10 h-10 rounded-lg bg-stone flex items-center justify-center shrink-0"><i data-lucide="check-circle-2" class="w-5 h-5"></i></span>
+<span class="flex-1 min-w-0"><span class="flex items-start gap-2"><span class="ttl flex-1 text-sm font-medium">Đơn hàng hoàn tất</span><span class="dotu w-2 h-2 mt-1.5 rounded-full bg-vermilion shrink-0 hidden"></span></span>
+<span class="body hidden text-sm text-muted mt-1">Đơn #ORD-2026-96320 đã giao thành công.</span><span class="block text-xs text-muted mt-1">2 ngày trước</span></span></button></li></ul></main><script>
+(function(){var cnt=document.getElementById('unreadCnt'),tb=document.getElementById('tabBadge');
+function upd(){var n=document.querySelectorAll('.notif[data-unread="1"]').length;if(cnt)cnt.textContent=n;if(tb){tb.textContent=n;tb.classList.toggle('hidden',n===0)}}
+document.querySelectorAll('.notif').forEach(function(b){b.addEventListener('click',function(){
+var bd=b.querySelector('.body'),dt=b.querySelector('.dotu'),tt=b.querySelector('.ttl');
+if(bd){bd.classList.toggle("hidden");bd.classList.toggle("block")}
+if(b.getAttribute('data-unread')==='1'){b.setAttribute('data-unread','0');if(dt)dt.classList.add('hidden');if(tt){tt.classList.remove('font-bold');tt.classList.add('font-medium')};upd()}})});
+upd();})();
+</script><nav class="sticky bottom-0 z-40 bg-surface border-t border-hairline grid grid-cols-5"><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="compass" class="w-5 h-5"></i>Khám phá</a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="gavel" class="w-5 h-5"></i>Đấu giá</a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="receipt" class="w-5 h-5"></i>Đơn hàng</a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-vermilion font-semibold"><i data-lucide="bell" class="w-5 h-5"></i>Thông báo<span class="absolute top-1.5 left-1/2 ml-2 min-w-[16px] h-4 px-1 rounded-full bg-vermilion text-white text-[11px] font-bold flex items-center justify-center" id="tabBadge">3</span></a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="user" class="w-5 h-5"></i>Hồ sơ</a></nav></div>
+<script>lucide.createIcons();</script></body></html>
