@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AuctionHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{colors:{canvas:'#F7F6F2',surface:'#FFFFFF',stone:'#EFECE6',ink:'#141413',muted:'#5C5C58',hairline:'#E2DFD7',vermilion:'#D9381E',emerald:'#15803D',amber:'#B45309'},fontFamily:{sans:['"Plus Jakarta Sans"','system-ui','sans-serif'],mono:['"JetBrains Mono"','ui-monospace','monospace']}}}}</script>
+<style>
+html{font-size:15px}body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#F7F6F2;color:#141413;line-height:1.5;-webkit-font-smoothing:antialiased}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-lucide]{width:1em;height:1em;stroke-width:1.5}
+.flash{border-color:#D9381E!important;transition:border-color .15s ease-out}
+.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+</style></head>
+<body class="bg-stone"><div id="app" class="relative mx-auto w-full max-w-[412px] min-h-[100dvh] bg-canvas sm:border-x border-hairline flex flex-col">
+<header class="sticky top-0 z-40 h-14 bg-surface border-b border-hairline px-2 flex items-center gap-1">
+ <button type="button" aria-label="Quay lại" onclick="history.back()" class="w-11 h-11 flex items-center justify-center text-ink hover:text-vermilion rounded-lg">
+  <i data-lucide="arrow-left" class="w-5 h-5"></i>
+ </button>
+ <h1 class="text-base font-bold tracking-[-0.01em] text-ink truncate">Chi tiết sản phẩm</h1>
+</header>
+
+<main class="flex-1 flex flex-col pb-4">
+ <div class="relative w-full aspect-[4/3] bg-stone overflow-hidden select-none border-b border-hairline">
+  <div id="carouselTrack" class="flex w-full h-full transition-transform duration-300 ease-out">
+   <div class="min-w-full h-full"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDoAgPMaGciGmWJ0HUQXlQb_fRoO0gSh17daxBdoWYzQ5s92vimsPNoev670kWLpXPaNTZGAqSxM-ZkFpGyuk8EYuF1k8Hqp1plfUjidAbOYWUs3vwS9l3sQdcwZInUBHxhLhFg5v-UEw8quIqm22axraYxR7NcL_1yeOsLq6I9-X25nSXBC_WKqoPF6QDOy_TpTyrl6om5y5mZvIV_lkAFBrIwILg_TNqvR3WI9kA" alt="Rolex Submariner Date 16610" class="w-full h-full object-cover" onerror="this.style.visibility='hidden'"></div>
+   <div class="min-w-full h-full"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkmrvBZ03jvOrxVCoGKVGK27My7KsdLVJwvCqdiH9IqqaY48l5UgJzubwWXAZQE9OAyocPhPQNjR_QgnCUQ94XBVG3pyGDhtghSCWUU6HNX9arRgNY4RPNPbIwAtyT642gSi_sD4cvTt1L4WVv3OQPX0tQ1G3UtPpnACF7OkR7cycHjAYhwL4o6qP0zTO4YQ7HjE-UwzXpcc2YZx6tLZd3TfJqtEDG2zDFS79ReA4" alt="Chi tiết núm vặn và dây đeo" class="w-full h-full object-cover" onerror="this.style.visibility='hidden'"></div>
+   <div class="min-w-full h-full"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCWyGN1rWhY7plKD8YP9UlF3DdPxxOmnYNZNjHPhwulzA1Z3Xe2xDXbGhjbQUVMVf3JoktGDg77hjHoLRsu5Gj8txbwS7e4vpD0yFoRLrSwwtgdvgTea0huAhsnvUf4iB8AXeQMhXf4mxjYoYd1jCpuMpHKLF2oHm-_Mirf6A1NnTlLtkxbTbIK6YjiPTvgMLp64TuyZKuQIsYGQ3nPHAcGYJKPapJ5f0WLS_gcbYM" alt="Mặt sau vỏ thép" class="w-full h-full object-cover" onerror="this.style.visibility='hidden'"></div>
+   <div class="min-w-full h-full"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuBKBdoxJCt0JEdwiHDb8PGJV_jdsfcVucUIo7UqNuuef6fTvIeIzkp5x4pCbOTPxI0jS0L3jxCLZkAFLQi-zp9QDyFdoSxZr_7UiNWOvcaYMvyRTEs0S3ZFvvbaEn47ekfr3_HS8L_R9tzfTq-vrYFbecxqDNmU_gMnqs8PAC3LRqqPx_CPYXgYA_StXZuXYDoKjxhVhWBca5lFf2871wcun5RZx3U57csaciFmypU" alt="Hộp sổ gốc và thẻ bảo hành" class="w-full h-full object-cover" onerror="this.style.visibility='hidden'"></div>
+  </div>
+  <button type="button" aria-label="Hình trước" onclick="prevSlide()" class="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-surface border border-hairline text-ink flex items-center justify-center">
+   <i data-lucide="chevron-left" class="w-5 h-5"></i>
+  </button>
+  <button type="button" aria-label="Hình kế tiếp" onclick="nextSlide()" class="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-surface border border-hairline text-ink flex items-center justify-center">
+   <i data-lucide="chevron-right" class="w-5 h-5"></i>
+  </button>
+  <span id="carouselIndicator" class="num absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-ink text-white text-xs font-medium">1 / 4</span>
+ </div>
+
+ <section class="bg-surface border-b border-hairline p-4">
+  <div class="flex flex-wrap items-center gap-2">
+   <span class="px-2.5 py-0.5 rounded bg-stone text-ink text-xs font-medium">Đồng hồ cổ</span>
+   <span class="px-2.5 py-0.5 rounded bg-stone text-ink text-xs font-medium">Như mới</span>
+   <span class="px-2.5 py-0.5 rounded bg-emerald/10 text-emerald text-xs font-semibold">Sẵn sàng</span>
+  </div>
+  <h2 class="text-lg font-bold text-ink leading-snug mt-2.5">Rolex Submariner Date 16610 Vành Bezel Đen (1998)</h2>
+ </section>
+
+ <section class="mx-4 mt-3 bg-surface border border-hairline rounded-lg p-4">
+  <h3 class="text-base font-bold text-ink pb-3 border-b border-hairline">Thông tin sản phẩm</h3>
+  <div class="divide-y divide-hairline text-sm">
+   <div class="py-2.5 flex items-center justify-between gap-3"><span class="text-muted">Danh mục</span><span class="font-semibold text-ink text-right">Đồng hồ cổ</span></div>
+   <div class="py-2.5 flex items-center justify-between gap-3"><span class="text-muted">Tình trạng</span><span class="font-semibold text-ink text-right">Như mới</span></div>
+   <div class="py-2.5 flex items-center justify-between gap-3"><span class="text-muted">Trạng thái</span><span class="font-semibold text-emerald text-right">Sẵn sàng</span></div>
+   <div class="py-2.5 flex items-center justify-between gap-3"><span class="text-muted">Thương hiệu</span><span class="font-semibold text-ink text-right">Rolex (Thụy Sỹ)</span></div>
+   <div class="py-2.5 flex items-center justify-between gap-3"><span class="text-muted">Bộ máy</span><span class="font-semibold text-ink text-right">Calibre 3135 Automatic</span></div>
+   <div class="py-2.5 flex items-center justify-between gap-3"><span class="text-muted">Phụ kiện</span><span class="font-semibold text-ink text-right">Hộp sổ gốc và thẻ bảo hành</span></div>
+  </div>
+  <div class="mt-3 pt-3 border-t border-hairline">
+   <h4 class="text-sm font-semibold text-ink mb-1.5">Mô tả chi tiết</h4>
+   <p class="text-sm text-muted leading-relaxed">Hiện vật được bảo quản cẩn thận trong tủ kiểm soát độ ẩm. Vành bezel nhôm nguyên bản chưa qua đánh bóng, mặt kính sapphire không tỳ vết. Kim và cọc số triti patina ngả vàng tự nhiên đều màu, giữ trọn giá trị nguyên bản của dòng 5 số biểu tượng.</p>
+  </div>
+ </section>
+</main>
+
+<div class="sticky bottom-0 z-40 bg-surface border-t border-ink p-4 pb-[max(16px,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
+ <div class="flex flex-col min-w-0">
+  <span class="text-xs font-semibold text-emerald">Sẵn sàng</span>
+  <span class="text-sm text-muted truncate">Chưa mở phiên đấu giá</span>
+ </div>
+ <a href="../phong_dau_gia_truc_tiep_mobile/code.html" class="min-h-[48px] px-5 rounded-lg bg-vermilion text-white text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
+  <i data-lucide="gavel" class="w-4 h-4"></i>
+  <span>Xem phiên đấu giá</span>
+ </a>
+</div>
+</div>
+<script>
+var currentSlide=0,totalSlides=4,track=document.getElementById('carouselTrack'),indicator=document.getElementById('carouselIndicator');
+function updateCarousel(){if(track)track.style.transform='translateX(-'+(currentSlide*100)+'%)';if(indicator)indicator.textContent=(currentSlide+1)+' / '+totalSlides;}
+function nextSlide(){currentSlide=(currentSlide+1)%totalSlides;updateCarousel();}
+function prevSlide(){currentSlide=(currentSlide-1+totalSlides)%totalSlides;updateCarousel();}
+lucide.createIcons();
+</script></body></html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AuctionHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{colors:{canvas:'#F7F6F2',surface:'#FFFFFF',stone:'#EFECE6',ink:'#141413',muted:'#5C5C58',hairline:'#E2DFD7',vermilion:'#D9381E',emerald:'#15803D',amber:'#B45309'},fontFamily:{sans:['"Plus Jakarta Sans"','system-ui','sans-serif'],mono:['"JetBrains Mono"','ui-monospace','monospace']}}}}</script>
+<style>
+html{font-size:15px}body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#F7F6F2;color:#141413;line-height:1.5;-webkit-font-smoothing:antialiased}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-lucide]{width:1em;height:1em;stroke-width:1.5}
+.flash{border-color:#D9381E!important;transition:border-color .15s ease-out}
+.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+</style></head>
+<body class="bg-stone"><div id="app" class="relative mx-auto w-full max-w-[412px] min-h-[100dvh] bg-canvas sm:border-x border-hairline flex flex-col"><header class="sticky top-0 z-40 h-14 bg-surface border-b border-hairline px-4 flex items-center gap-1"><h1 class="text-base font-bold tracking-[-0.01em] flex-1 truncate">Hồ sơ cá nhân</h1></header><main class="flex-1 flex flex-col"><section class="px-4 pt-4"><div class="bg-surface border border-hairline rounded-lg p-4 flex items-center gap-4"><img class="w-16 h-16 rounded-full object-cover border border-hairline bg-stone" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDPFopdCxWF5QY1GZuWDupLpL4QX45PMSLRbvOD4aO1ToZTgqBhvhmCWdcfH8QhK8qJMd0A3PowSzvcVcK2pkGKcHgxC5FyFSWjd3F3hHFNLbq3wuL_fBiX4PG8eRBVwadetXX_VwLI9Nmz7JWj72KmXH-K28_ps7nKcuiSncZTPQHggi2ud_8aFy8UvXPhLfgeOTRVhVboh-CChs6capSm_h0UNGiqffK2iHOQD1I" alt="" onerror="this.style.visibility='hidden'"><div><p class="text-base font-bold" id="dispName">Nguyễn Văn A</p><p class="text-sm text-muted">Người bán</p></div></div></section>
+<form id="pf" class="px-4 pt-3" onsubmit="return false"><div class="bg-surface border border-hairline rounded-lg p-4 flex flex-col gap-4">
+<h2 class="text-sm font-bold">Thông tin cá nhân</h2>
+<label class="block"><span class="text-sm font-medium">Họ và tên</span><input id="fName" type="text" value="Nguyễn Văn A" class="mt-1 w-full min-h-[44px] px-3 rounded-lg bg-surface border border-hairline text-sm outline-none focus:border-ink"></label><label class="block"><span class="text-sm font-medium">Email</span><input id="fEmail" type="email" value="nguyenvana@example.com" class="mt-1 w-full min-h-[44px] px-3 rounded-lg bg-surface border border-hairline text-sm outline-none focus:border-ink"></label><label class="block"><span class="text-sm font-medium">Địa chỉ giao hàng</span><input id="fAddr" type="text" value="12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh" class="mt-1 w-full min-h-[44px] px-3 rounded-lg bg-surface border border-hairline text-sm outline-none focus:border-ink"></label>
+<button id="saveBtn" type="button" disabled class="min-h-[48px] rounded-lg bg-stone text-muted text-sm font-semibold cursor-not-allowed">Lưu thay đổi</button><p id="saveMsg" class="hidden text-sm text-emerald">Đã lưu thay đổi.</p></div></form>
+<section class="px-4 pt-3 pb-4"><button id="logoutBtn" class="w-full min-h-[48px] rounded-lg bg-surface border border-hairline text-vermilion text-sm font-semibold flex items-center justify-center gap-2"><i data-lucide="log-out" class="w-4 h-4"></i>Đăng xuất</button><p id="logoutMsg" class="hidden text-sm text-muted text-center mt-3">Bạn đã đăng xuất.</p></section></main><script>
+(function(){var ids=['fName','fEmail','fAddr'],base={},btn=document.getElementById('saveBtn'),msg=document.getElementById('saveMsg');
+ids.forEach(function(i){var e=document.getElementById(i);if(e)base[i]=e.value});
+function dirty(){return ids.some(function(i){var e=document.getElementById(i);return e&&e.value!==base[i]})}
+function sync(){if(!btn)return;var d=dirty();btn.disabled=!d;btn.className='min-h-[48px] rounded-lg text-sm font-semibold '+(d?'bg-vermilion text-white':'bg-stone text-muted cursor-not-allowed')}
+ids.forEach(function(i){var e=document.getElementById(i);if(e)e.addEventListener('input',function(){if(msg)msg.classList.add('hidden');sync()})});
+if(btn)btn.addEventListener('click',function(){if(!dirty())return;ids.forEach(function(i){var e=document.getElementById(i);if(e)base[i]=e.value});
+var n=document.getElementById('dispName'),f=document.getElementById('fName');if(n&&f)n.textContent=f.value;sync();if(msg)msg.classList.remove('hidden')});
+var lo=document.getElementById('logoutBtn'),lm=document.getElementById('logoutMsg');
+if(lo)lo.addEventListener('click',function(){if(lm)lm.classList.remove('hidden')});})();
+</script><nav class="sticky bottom-0 z-40 bg-surface border-t border-hairline grid grid-cols-5"><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="compass" class="w-5 h-5"></i>Khám phá</a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="gavel" class="w-5 h-5"></i>Đấu giá</a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="receipt" class="w-5 h-5"></i>Đơn hàng</a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-muted"><i data-lucide="bell" class="w-5 h-5"></i>Thông báo<span class="absolute top-1.5 left-1/2 ml-2 min-w-[16px] h-4 px-1 rounded-full bg-vermilion text-white text-[11px] font-bold flex items-center justify-center" id="tabBadge">3</span></a><a href="#" class="relative min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs text-vermilion font-semibold"><i data-lucide="user" class="w-5 h-5"></i>Hồ sơ</a></nav></div>
+<script>lucide.createIcons();</script></body></html>
