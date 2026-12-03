@@ -20,6 +20,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { store } from './src/store';
 import { queryClient, setupReactQueryManagers } from './src/lib/queryClient';
 import { linking } from './src/navigation/linking';
+import { navigationRef } from './src/navigation/navigationRef';
 import RootNavigator from './src/navigation/RootNavigator';
 import { setupSocketAutoReconnect, connectSockets, disconnectSockets } from './src/lib/socket';
 import { AppToast, ErrorBoundary, OfflineBanner } from './src/components';
@@ -68,7 +69,7 @@ export default function App() {
         <ReduxProvider store={store}>
           <QueryClientProvider client={queryClient}>
             <OfflineBanner />
-            <NavigationContainer linking={linking}>
+            <NavigationContainer ref={navigationRef} linking={linking}>
               <RootNavigator />
               <StatusBar style="dark" />
             </NavigationContainer>

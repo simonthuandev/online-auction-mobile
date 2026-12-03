@@ -9,13 +9,21 @@ import ProductDetailScreen from '../features/products/screens/ProductDetailScree
 import AuctionRoomScreen from '../features/auctions/screens/AuctionRoomScreen';
 import OrderDetailScreen from '../features/orders/screens/OrderDetailScreen';
 import PaymentReturnScreen from '../features/payments/screens/PaymentReturnScreen';
+import { useNotificationSocket } from '../features/notifications/hooks/useNotificationSocket';
 import { colors, fontFamily, layout } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+function NotificationSocketBridge() {
+  useNotificationSocket();
+  return null;
+}
+
 export default function RootNavigator() {
   return (
-    <Stack.Navigator
+    <>
+      <NotificationSocketBridge />
+      <Stack.Navigator
       initialRouteName="MainTabs"
       screenOptions={({ navigation }) => ({
         headerTitleAlign: 'left',
@@ -74,6 +82,7 @@ export default function RootNavigator() {
         options={{ title: 'Kết quả thanh toán' }}
       />
     </Stack.Navigator>
+    </>
   );
 }
 
