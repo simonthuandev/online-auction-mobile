@@ -3,7 +3,7 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 
 export type AuthStackParamList = {
-  Login: undefined;
+  Login: { email?: string } | undefined;
   Register: undefined;
 };
 

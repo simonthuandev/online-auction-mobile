@@ -1,15 +1,21 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ArrowLeft } from 'lucide-react-native';
 import type { RootStackParamList } from './types';
+import { resetToAuthLogin } from './navigationRef';
 import MainTabNavigator from './MainTabNavigator';
 import AuthNavigator from './AuthNavigator';
+import SplashScreen from '../features/auth/screens/SplashScreen';
+import { useAuthBootstrap } from '../features/auth/hooks/useAuth';
 import ProductDetailScreen from '../features/products/screens/ProductDetailScreen';
 import AuctionRoomScreen from '../features/auctions/screens/AuctionRoomScreen';
 import OrderDetailScreen from '../features/orders/screens/OrderDetailScreen';
 import PaymentReturnScreen from '../features/payments/screens/PaymentReturnScreen';
 import { useNotificationSocket } from '../features/notifications/hooks/useNotificationSocket';
+import { onUnauthorized } from '../api/client';
+import { showToast } from '../components';
+import { useAppSelector } from '../store';
 import { colors, fontFamily, layout } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -20,68 +26,94 @@ function NotificationSocketBridge() {
 }
 
 export default function RootNavigator() {
+  useAuthBootstrap();
+
+  const { isLoading, isAuthenticated } = useAppSelector((state) => state.auth);
+  const wasAuthenticatedRef = useRef(isAuthenticated);
+
+  useEffect(() => {
+    wasAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      if (wasAuthenticatedRef.current) {
+        showToast({
+          type: 'error',
+          title: 'Phiên đăng nhập hết hạn',
+          message: 'Vui lòng đăng nhập lại để tiếp tục.',
+        });
+        resetToAuthLogin();
+      }
+    });
+  }, []);
+
+  if (isLoading) {
+    return <SplashScreen />;
+  }
+
   return (
     <>
       <NotificationSocketBridge />
       <Stack.Navigator
-      initialRouteName="MainTabs"
-      screenOptions={({ navigation }) => ({
-        headerTitleAlign: 'left',
-        headerShadowVisible: false,
-        headerStyle: {
-          backgroundColor: colors.surface,
-        },
-        headerTitleStyle: {
-          fontFamily: fontFamily.sansBold,
-          fontSize: 17,
-          color: colors.ink,
-        },
-        headerTintColor: colors.ink,
-        headerBackVisible: false,
-        headerLeft: ({ canGoBack }) =>
-          canGoBack ? (
-            <TouchableOpacity
-              accessibilityLabel="Quay lại"
-              onPress={() => navigation.goBack()}
-              style={styles.backButton}
-              activeOpacity={0.75}
-            >
-              <ArrowLeft size={20} color={colors.ink} strokeWidth={1.5} />
-            </TouchableOpacity>
-          ) : null,
-      })}
-    >
-      <Stack.Screen
-        name="MainTabs"
-        component={MainTabNavigator}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="Auth"
-        component={AuthNavigator}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="ProductDetail"
-        component={ProductDetailScreen}
-        options={{ title: 'Chi tiết sản phẩm' }}
-      />
-      <Stack.Screen
-        name="AuctionRoom"
-        component={AuctionRoomScreen}
-        options={{ title: 'Phòng đấu giá' }}
-      />
-      <Stack.Screen
-        name="OrderDetail"
-        component={OrderDetailScreen}
-        options={{ title: 'Chi tiết đơn hàng' }}
-      />
-      <Stack.Screen
-        name="PaymentReturn"
-        component={PaymentReturnScreen}
-        options={{ title: 'Kết quả thanh toán' }}
-      />
-    </Stack.Navigator>
+        initialRouteName={isAuthenticated ? 'MainTabs' : 'Auth'}
+        screenOptions={({ navigation }) => ({
+          headerTitleAlign: 'left',
+          headerShadowVisible: false,
+          headerStyle: {
+            backgroundColor: colors.surface,
+          },
+          headerTitleStyle: {
+            fontFamily: fontFamily.sansBold,
+            fontSize: 17,
+            color: colors.ink,
+          },
+          headerTintColor: colors.ink,
+          headerBackVisible: false,
+          headerLeft: ({ canGoBack }) =>
+            canGoBack ? (
+              <TouchableOpacity
+                accessibilityLabel="Quay lại"
+                onPress={() => navigation.goBack()}
+                style={styles.backButton}
+                activeOpacity={0.75}
+              >
+                <ArrowLeft size={20} color={colors.ink} strokeWidth={1.5} />
+              </TouchableOpacity>
+            ) : null,
+        })}
+      >
+        <Stack.Screen
+          name="MainTabs"
+          component={MainTabNavigator}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="Auth"
+          component={AuthNavigator}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="ProductDetail"
+          component={ProductDetailScreen}
+          options={{ title: 'Chi tiết sản phẩm' }}
+        />
+        <Stack.Screen
+          name="AuctionRoom"
+          component={AuctionRoomScreen}
+          options={{ title: 'Phòng đấu giá' }}
+        />
+        <Stack.Screen
+          name="OrderDetail"
+          component={OrderDetailScreen}
+          options={{ title: 'Chi tiết đơn hàng' }}
+        />
+        <Stack.Screen
+          name="PaymentReturn"
+          component={PaymentReturnScreen}
+          options={{ title: 'Kết quả thanh toán' }}
+        />
+      </Stack.Navigator>
     </>
   );
 }
