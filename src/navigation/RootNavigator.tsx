@@ -1,22 +1,54 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ArrowLeft } from 'lucide-react-native';
 import type { RootStackParamList } from './types';
+import { resetToAuthLogin } from './navigationRef';
 import MainTabNavigator from './MainTabNavigator';
 import AuthNavigator from './AuthNavigator';
+import SplashScreen from '../features/auth/screens/SplashScreen';
+import { useAuthBootstrap } from '../features/auth/hooks/useAuth';
 import ProductDetailScreen from '../features/products/screens/ProductDetailScreen';
 import AuctionRoomScreen from '../features/auctions/screens/AuctionRoomScreen';
 import OrderDetailScreen from '../features/orders/screens/OrderDetailScreen';
 import PaymentReturnScreen from '../features/payments/screens/PaymentReturnScreen';
+import { onUnauthorized } from '../api/client';
+import { showToast } from '../components';
+import { useAppSelector } from '../store';
 import { colors, fontFamily, layout } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootNavigator() {
+  useAuthBootstrap();
+
+  const { isLoading, isAuthenticated } = useAppSelector((state) => state.auth);
+  const wasAuthenticatedRef = useRef(isAuthenticated);
+
+  useEffect(() => {
+    wasAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      if (wasAuthenticatedRef.current) {
+        showToast({
+          type: 'error',
+          title: 'Phiên đăng nhập hết hạn',
+          message: 'Vui lòng đăng nhập lại để tiếp tục.',
+        });
+        resetToAuthLogin();
+      }
+    });
+  }, []);
+
+  if (isLoading) {
+    return <SplashScreen />;
+  }
+
   return (
     <Stack.Navigator
-      initialRouteName="MainTabs"
+      initialRouteName={isAuthenticated ? 'MainTabs' : 'Auth'}
       screenOptions={({ navigation }) => ({
         headerTitleAlign: 'left',
         headerShadowVisible: false,
