@@ -1,0 +1,239 @@
+import { useMemo } from 'react';
+import {
+  InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
+import {
+  getAuctionBids,
+  getAuctionById,
+  getAuctions,
+  placeBid,
+  type Auction,
+  type AuctionPage,
+  type AuctionStatus,
+  type Bid,
+  type BidPage,
+  type PlaceBidRequest,
+} from '../../../api/auction.api';
+import type { AppApiError } from '../../../api/client';
+import { showToast } from '../../../components';
+import { formatVnd } from '../../../lib/money';
+
+const AUCTIONS_PAGE_SIZE = 15;
+const BIDS_PAGE_SIZE = 20;
+
+export type AuctionTabStatus = Extract<AuctionStatus, 'ACTIVE' | 'PENDING' | 'ENDED'>;
+
+export interface AuctionListFilters {
+  status: AuctionTabStatus;
+  search?: string;
+}
+
+export const auctionKeys = {
+  all: ['auctions'] as const,
+  lists: () => [...auctionKeys.all, 'list'] as const,
+  list: (filters: AuctionListFilters) =>
+    [
+      ...auctionKeys.lists(),
+      {
+        status: filters.status,
+        search: filters.search?.trim() ?? '',
+      },
+    ] as const,
+  details: () => [...auctionKeys.all, 'detail'] as const,
+  detail: (id: string) => [...auctionKeys.details(), id] as const,
+  bids: (id: string) => [...auctionKeys.all, 'bids', id] as const,
+};
+
+/**
+ * Infinite-scroll query for GET /api/auctions with status tab & search filters.
+ */
+export function useAuctionsInfiniteQuery(filters: AuctionListFilters) {
+  const normalizedSearch = filters.search?.trim() ?? '';
+
+  const query = useInfiniteQuery<
+    AuctionPage,
+    AppApiError,
+    InfiniteData<AuctionPage, number>,
+    ReturnType<typeof auctionKeys.list>,
+    number
+  >({
+    queryKey: auctionKeys.list({
+      status: filters.status,
+      search: normalizedSearch,
+    }),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      getAuctions({
+        page: pageParam,
+        pageSize: AUCTIONS_PAGE_SIZE,
+        status: filters.status,
+        search: normalizedSearch || undefined,
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const loadedCount = (allPages ?? []).reduce(
+        (sum, page) => sum + (page?.items?.length ?? 0),
+        0
+      );
+      const total = lastPage?.total ?? 0;
+      if (loadedCount < total) {
+        return (lastPage?.page ?? allPages.length) + 1;
+      }
+      return undefined;
+    },
+  });
+
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: Auction[] = [];
+    for (const page of query.data?.pages ?? []) {
+      for (const auction of page?.items ?? []) {
+        if (auction?.id && !seen.has(auction.id)) {
+          seen.add(auction.id);
+          merged.push(auction);
+        }
+      }
+    }
+    return merged;
+  }, [query.data]);
+
+  const total = query.data?.pages?.[0]?.total ?? 0;
+
+  return {
+    ...query,
+    items,
+    total,
+  };
+}
+
+/**
+ * Fetches full auction detail via GET /api/auctions/{id}.
+ */
+export function useAuctionDetailQuery(auctionId: string | undefined) {
+  return useQuery<Auction, AppApiError>({
+    queryKey: auctionKeys.detail(auctionId ?? ''),
+    queryFn: () => getAuctionById(auctionId as string),
+    enabled: Boolean(auctionId?.trim()),
+    retry: (failureCount, error) => error?.status !== 404 && failureCount < 2,
+  });
+}
+
+/**
+ * Paginated bid history via GET /api/auctions/{id}/bids (newest bid at index 0).
+ */
+export function useAuctionBidsInfiniteQuery(auctionId: string | undefined) {
+  const query = useInfiniteQuery<
+    BidPage,
+    AppApiError,
+    InfiniteData<BidPage, number>,
+    ReturnType<typeof auctionKeys.bids>,
+    number
+  >({
+    queryKey: auctionKeys.bids(auctionId ?? ''),
+    initialPageParam: 1,
+    enabled: Boolean(auctionId?.trim()),
+    queryFn: ({ pageParam }) =>
+      getAuctionBids(auctionId as string, {
+        page: pageParam,
+        pageSize: BIDS_PAGE_SIZE,
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const loadedCount = (allPages ?? []).reduce(
+        (sum, page) => sum + (page?.items?.length ?? 0),
+        0
+      );
+      const total = lastPage?.total ?? 0;
+      if (loadedCount < total) {
+        return (lastPage?.page ?? allPages.length) + 1;
+      }
+      return undefined;
+    },
+  });
+
+  const bids = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: Bid[] = [];
+    for (const page of query.data?.pages ?? []) {
+      for (const bid of page?.items ?? []) {
+        if (bid?.id && !seen.has(bid.id)) {
+          seen.add(bid.id);
+          merged.push(bid);
+        }
+      }
+    }
+    return merged;
+  }, [query.data]);
+
+  const totalBids = query.data?.pages?.[0]?.total ?? bids.length;
+
+  return {
+    ...query,
+    bids,
+    totalBids,
+  };
+}
+
+/**
+ * Places a bid via POST /api/auctions/{id}/bids with Idempotency-Key.
+ * Triggers success haptic feedback and refreshes auction + bid caches.
+ */
+export function usePlaceBidMutation(auctionId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<Bid, AppApiError, Omit<PlaceBidRequest, 'auctionId'>>({
+    mutationFn: ({ amount, idempotencyKey }) =>
+      placeBid({ auctionId, amount, idempotencyKey }),
+    onSuccess: (createdBid) => {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
+      // Optimistically prepend newly created bid into bids cache (deduped)
+      queryClient.setQueryData<InfiniteData<BidPage, number>>(
+        auctionKeys.bids(auctionId),
+        (existing) => {
+          if (!existing || !existing.pages?.length) {
+            return existing;
+          }
+          const exists = existing.pages.some((p) =>
+            (p.items ?? []).some((b) => b.id === createdBid.id)
+          );
+          if (exists) {
+            return existing;
+          }
+          return {
+            ...existing,
+            pages: existing.pages.map((page, idx) =>
+              idx === 0
+                ? {
+                    ...page,
+                    items: [createdBid, ...(page.items ?? [])],
+                    total: (page.total ?? 0) + 1,
+                  }
+                : { ...page, total: (page.total ?? 0) + 1 }
+            ),
+          };
+        }
+      );
+
+      showToast({
+        type: 'success',
+        title: 'Đặt giá thành công',
+        message: `Bạn đã đặt mức giá ${formatVnd(createdBid?.amount)}.`,
+      });
+
+      void queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionId) });
+      void queryClient.invalidateQueries({ queryKey: auctionKeys.bids(auctionId) });
+      void queryClient.invalidateQueries({ queryKey: auctionKeys.lists() });
+    },
+    onError: (error) => {
+      if (error?.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionId) });
+        void queryClient.invalidateQueries({ queryKey: auctionKeys.bids(auctionId) });
+      }
+    },
+  });
+}
+
