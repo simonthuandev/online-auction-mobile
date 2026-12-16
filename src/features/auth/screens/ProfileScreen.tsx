@@ -15,10 +15,13 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import * as ImagePicker from 'expo-image-picker';
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   ChevronRight,
+  ImagePlus,
   Lock,
   LogOut,
   Store,
@@ -26,6 +29,7 @@ import {
   X,
 } from 'lucide-react-native';
 import type { UpdateProfilePayload } from '../../../api/auth.api';
+import { mapUploadErrorMessage, uploadImageToCloudinary } from '../../../api/upload.api';
 import {
   AppImage,
   EmptyState,
@@ -78,6 +82,7 @@ function ProfileScreenContent() {
   const [focusedField, setFocusedField] = useState<'name' | 'avatarUrl' | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   const meQuery = useMeQuery(isAuthenticated);
   const updateProfileMutation = useUpdateProfileMutation();
@@ -89,6 +94,7 @@ function ProfileScreenContent() {
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -178,6 +184,97 @@ function ProfileScreenContent() {
     }
   };
 
+  const handlePickAndUploadAvatar = async (source: 'library' | 'camera') => {
+    if (isUploadingAvatar) {
+      return;
+    }
+
+    const permission =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permission.granted) {
+      showToast({
+        type: 'warning',
+        title:
+          source === 'camera'
+            ? 'Cần quyền truy cập máy ảnh'
+            : 'Cần quyền truy cập thư viện ảnh',
+        message: 'Vui lòng cấp quyền trong cài đặt thiết bị để cập nhật ảnh đại diện.',
+      });
+      return;
+    }
+
+    const pickerOptions: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.85,
+    };
+
+    const pickerResult =
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync(pickerOptions)
+        : await ImagePicker.launchImageLibraryAsync(pickerOptions);
+
+    if (pickerResult.canceled || !pickerResult.assets?.length) {
+      return;
+    }
+
+    const asset = pickerResult.assets[0];
+    setApiError(null);
+    setSavedNotice(false);
+    setIsUploadingAvatar(true);
+
+    try {
+      const secureUrl = await uploadImageToCloudinary('avatar', {
+        uri: asset.uri,
+        fileName: asset.fileName,
+        mimeType: asset.mimeType,
+        fileSize: asset.fileSize,
+      });
+
+      setValue('avatarUrl', secureUrl, { shouldDirty: true, shouldValidate: true });
+      showToast({
+        type: 'success',
+        title: 'Tải ảnh lên thành công',
+        message: 'Bấm "Lưu thay đổi" để cập nhật ảnh đại diện của bạn.',
+      });
+    } catch (err) {
+      const message = mapUploadErrorMessage(err);
+      setApiError(message);
+      showToast({
+        type: 'error',
+        title: 'Không thể tải ảnh đại diện',
+        message,
+      });
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const openAvatarSourceChooser = () => {
+    if (isUploadingAvatar) {
+      return;
+    }
+    Alert.alert('Cập nhật ảnh đại diện', 'Chọn nguồn ảnh đại diện của bạn', [
+      {
+        text: 'Chọn từ thư viện',
+        onPress: () => {
+          void handlePickAndUploadAvatar('library');
+        },
+      },
+      {
+        text: 'Chụp ảnh mới',
+        onPress: () => {
+          void handlePickAndUploadAvatar('camera');
+        },
+      },
+      { text: 'Hủy', style: 'cancel' },
+    ]);
+  };
+
   const confirmLogout = () => {
     Alert.alert(
       'Đăng xuất',
@@ -241,7 +338,7 @@ function ProfileScreenContent() {
     );
   }
 
-  const canSave = hasChanges && !updateProfileMutation.isPending;
+  const canSave = hasChanges && !updateProfileMutation.isPending && !isUploadingAvatar;
 
   return (
     <KeyboardAvoidingView
@@ -267,12 +364,30 @@ function ProfileScreenContent() {
         {/* User Summary Card */}
         <View style={styles.card}>
           <View style={styles.headerRow}>
-            <AppImage
-              key={previewAvatarUri ?? 'no-avatar'}
-              uri={previewAvatarUri}
-              style={styles.avatar}
-              placeholderIconSize={24}
-            />
+            <TouchableOpacity
+              style={styles.avatarTouch}
+              onPress={openAvatarSourceChooser}
+              disabled={isUploadingAvatar}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Đổi ảnh đại diện"
+            >
+              <AppImage
+                key={previewAvatarUri ?? 'no-avatar'}
+                uri={previewAvatarUri}
+                style={styles.avatar}
+                placeholderIconSize={24}
+              />
+              {isUploadingAvatar ? (
+                <View style={styles.avatarUploadingOverlay}>
+                  <ActivityIndicator size="small" color={colors.white} />
+                </View>
+              ) : (
+                <View style={styles.avatarCameraBadge}>
+                  <Camera size={12} color={colors.white} strokeWidth={1.5} />
+                </View>
+              )}
+            </TouchableOpacity>
             <View style={styles.headerMeta}>
               <Text style={styles.displayName} numberOfLines={1}>
                 {profileUser?.name ?? 'Người dùng'}
@@ -377,13 +492,57 @@ function ProfileScreenContent() {
             />
           </View>
 
-          {/* Avatar URL (Editable) */}
+          {/* Avatar Upload & Manual URL Fallback */}
           <Controller
             control={control}
             name="avatarUrl"
             render={({ field: { onChange, onBlur, value } }) => (
               <View style={styles.field}>
-                <Text style={styles.label}>Ảnh đại diện (URL)</Text>
+                <Text style={styles.label}>Ảnh đại diện</Text>
+
+                <View style={styles.avatarPickerRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.avatarPickerBtn,
+                      isUploadingAvatar && styles.avatarPickerBtnDisabled,
+                    ]}
+                    onPress={() => {
+                      void handlePickAndUploadAvatar('library');
+                    }}
+                    disabled={isUploadingAvatar}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                  >
+                    <ImagePlus size={16} color={colors.ink} strokeWidth={1.5} />
+                    <Text style={styles.avatarPickerBtnText}>Chọn từ thư viện</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.avatarPickerBtn,
+                      isUploadingAvatar && styles.avatarPickerBtnDisabled,
+                    ]}
+                    onPress={() => {
+                      void handlePickAndUploadAvatar('camera');
+                    }}
+                    disabled={isUploadingAvatar}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                  >
+                    <Camera size={16} color={colors.ink} strokeWidth={1.5} />
+                    <Text style={styles.avatarPickerBtnText}>Chụp ảnh</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {isUploadingAvatar ? (
+                  <View style={styles.uploadStatusRow}>
+                    <ActivityIndicator size="small" color={colors.vermilion} />
+                    <Text style={styles.uploadStatusText}>
+                      Đang tải ảnh lên Cloudinary...
+                    </Text>
+                  </View>
+                ) : null}
+
                 <View
                   style={[
                     styles.inputRow,
@@ -403,6 +562,7 @@ function ProfileScreenContent() {
                       setFocusedField(null);
                       onBlur();
                     }}
+                    editable={!isUploadingAvatar}
                     placeholder="https://example.com/avatar.jpg"
                     placeholderTextColor={colors.muted}
                     autoCapitalize="none"
@@ -414,6 +574,7 @@ function ProfileScreenContent() {
                     <TouchableOpacity
                       accessibilityLabel="Xóa URL ảnh"
                       style={styles.clearButton}
+                      disabled={isUploadingAvatar}
                       onPress={() => {
                         if (apiError) setApiError(null);
                         if (savedNotice) setSavedNotice(false);
@@ -429,7 +590,7 @@ function ProfileScreenContent() {
                   <Text style={styles.errorText}>{errors.avatarUrl.message}</Text>
                 ) : (
                   <Text style={styles.helperText}>
-                    Nhập đường dẫn ảnh http(s):// hoặc để trống để xóa ảnh đại diện.
+                    Chọn ảnh từ thiết bị hoặc dán đường dẫn ảnh http(s):// trực tiếp (để trống để xóa ảnh).
                   </Text>
                 )}
               </View>
@@ -526,6 +687,11 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.sm,
   },
+  avatarTouch: {
+    position: 'relative',
+    width: 64,
+    height: 64,
+  },
   avatar: {
     width: 64,
     height: 64,
@@ -533,6 +699,30 @@ const styles = StyleSheet.create({
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     backgroundColor: colors.stone,
+  },
+  avatarUploadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(20, 20, 19, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarCameraBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: radius.full,
+    backgroundColor: colors.ink,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerMeta: {
     flex: 1,
@@ -683,6 +873,41 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarPickerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  avatarPickerBtn: {
+    flex: 1,
+    minHeight: layout.minTouchTarget,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.canvas,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  avatarPickerBtnDisabled: {
+    opacity: 0.6,
+  },
+  avatarPickerBtnText: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  uploadStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  uploadStatusText: {
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 12,
+    color: colors.vermilion,
   },
   inputFocused: {
     borderColor: colors.ink,
