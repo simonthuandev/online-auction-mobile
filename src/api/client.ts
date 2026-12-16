@@ -143,10 +143,11 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const requestUrl = originalRequest?.url || '';
 
-    // Ignore 401s from login/register/refresh/logout to prevent loop
+    // Ignore 401s from login/register/google/refresh/logout to prevent loop
     const isAuthEndpoint =
       requestUrl.includes('/api/auth/login') ||
       requestUrl.includes('/api/auth/register') ||
+      requestUrl.includes('/api/auth/google') ||
       requestUrl.includes('/api/auth/refresh') ||
       requestUrl.includes('/api/auth/logout');
 
@@ -174,8 +175,13 @@ export function normalizeApiError(error: AxiosError<ApiErrorEnvelope> | Error): 
     const data = error.response?.data;
 
     if (data && typeof data === 'object') {
-      const code = data.code || `HTTP_${status || 'ERROR'}`;
-      const message = data.message || error.message || 'An unexpected error occurred';
+      const code =
+        data.code || (status === 501 ? 'FEATURE_NOT_IMPLEMENTED' : `HTTP_${status || 'ERROR'}`);
+      const message =
+        data.message ||
+        (status === 501
+          ? 'Tính năng này chưa được cấu hình trên máy chủ'
+          : error.message || 'An unexpected error occurred');
       const requestId = data.requestId;
       const details = data.details;
       return new AppApiError(message, code, status, requestId, details);
@@ -183,14 +189,18 @@ export function normalizeApiError(error: AxiosError<ApiErrorEnvelope> | Error): 
 
     // Gateway rejection with empty body or non-JSON body
     let fallbackMessage = 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.';
+    let fallbackCode = `HTTP_${status || 'NETWORK_ERROR'}`;
     if (status === 401) fallbackMessage = 'Phiên đăng nhập hết hạn, vui lòng đăng nhập lại';
     else if (status === 403) fallbackMessage = 'Bạn không có quyền thực hiện thao tác này';
     else if (status === 404) fallbackMessage = 'Không tìm thấy dữ liệu yêu cầu';
     else if (status === 409) fallbackMessage = 'Dữ liệu bị xung đột, vui lòng tải lại';
-    else if (status && status >= 500) fallbackMessage = 'Máy chủ đang gặp sự cố, vui lòng thử lại sau';
+    else if (status === 501) {
+      fallbackCode = 'FEATURE_NOT_IMPLEMENTED';
+      fallbackMessage = 'Tính năng này chưa được cấu hình trên máy chủ';
+    } else if (status && status >= 500) fallbackMessage = 'Máy chủ đang gặp sự cố, vui lòng thử lại sau';
     else if (status) fallbackMessage = error.message || 'Đã xảy ra lỗi không mong muốn';
 
-    return new AppApiError(fallbackMessage, `HTTP_${status || 'NETWORK_ERROR'}`, status);
+    return new AppApiError(fallbackMessage, fallbackCode, status);
   }
 
   return new AppApiError(error.message || 'Đã xảy ra lỗi không xác định');
