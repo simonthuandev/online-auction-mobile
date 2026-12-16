@@ -15,6 +15,9 @@ export type GetCategoriesParams =
 export type GetProductsParams =
   operations['product_get__api_products']['parameters']['query'];
 
+export type GetSellerProductsParams =
+  operations['product_get__api_seller_products']['parameters']['query'];
+
 export async function getCategories(params?: GetCategoriesParams): Promise<CategoryPage> {
   const cleanParams: Record<string, string | number> = {};
   if (params?.page) cleanParams.page = params.page;
@@ -34,7 +37,10 @@ export async function getCategories(params?: GetCategoriesParams): Promise<Categ
   };
 }
 
-export async function getProducts(params?: GetProductsParams): Promise<ProductPage> {
+async function fetchProductPage(
+  endpoint: '/api/products' | '/api/seller/products',
+  params?: GetProductsParams | GetSellerProductsParams
+): Promise<ProductPage> {
   const cleanParams: Record<string, string | number> = {};
   if (params?.page) cleanParams.page = params.page;
   if (params?.pageSize) cleanParams.pageSize = params.pageSize;
@@ -42,7 +48,7 @@ export async function getProducts(params?: GetProductsParams): Promise<ProductPa
   if (params?.status?.trim()) cleanParams.status = params.status.trim();
   if (params?.search?.trim()) cleanParams.search = params.search.trim();
 
-  const response = await apiClient.get<ProductPage>('/api/products', {
+  const response = await apiClient.get<ProductPage>(endpoint, {
     params: cleanParams,
   });
 
@@ -53,6 +59,16 @@ export async function getProducts(params?: GetProductsParams): Promise<ProductPa
     pageSize: typeof data?.pageSize === 'number' ? data.pageSize : params?.pageSize ?? 20,
     total: typeof data?.total === 'number' ? data.total : 0,
   };
+}
+
+export async function getProducts(params?: GetProductsParams): Promise<ProductPage> {
+  return fetchProductPage('/api/products', params);
+}
+
+export async function getSellerProducts(
+  params?: GetSellerProductsParams
+): Promise<ProductPage> {
+  return fetchProductPage('/api/seller/products', params);
 }
 
 export async function getProductById(id: string): Promise<Product> {

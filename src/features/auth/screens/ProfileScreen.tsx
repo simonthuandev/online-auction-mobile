@@ -15,7 +15,16 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, CheckCircle2, Lock, LogOut, User, X } from 'lucide-react-native';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  Lock,
+  LogOut,
+  Store,
+  User,
+  X,
+} from 'lucide-react-native';
 import type { UpdateProfilePayload } from '../../../api/auth.api';
 import {
   AppImage,
@@ -276,6 +285,28 @@ function ProfileScreenContent() {
           </View>
         </View>
 
+        {/* Seller Overview Entry Card (SELLER role only) */}
+        {profileUser?.role === 'SELLER' ? (
+          <TouchableOpacity
+            style={styles.sellerEntryCard}
+            onPress={() => navigation.navigate('SellerOverview')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Kênh người bán"
+          >
+            <View style={styles.sellerEntryIconWrap}>
+              <Store size={20} color={colors.vermilion} strokeWidth={1.5} />
+            </View>
+            <View style={styles.sellerEntryMeta}>
+              <Text style={styles.sellerEntryTitle}>Kênh người bán</Text>
+              <Text style={styles.sellerEntrySubtitle}>
+                Xem sản phẩm và phiên đấu giá của bạn
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.muted} strokeWidth={1.5} />
+          </TouchableOpacity>
+        ) : null}
+
         {/* Edit Profile Form Card */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Thông tin cá nhân</Text>
@@ -519,6 +550,39 @@ const styles = StyleSheet.create({
   },
   roleBadge: {
     marginTop: 2,
+  },
+  sellerEntryCard: {
+    backgroundColor: colors.surface,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  sellerEntryIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.vermilionSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  sellerEntryMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  sellerEntryTitle: {
+    fontFamily: fontFamily.sansBold,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  sellerEntrySubtitle: {
+    fontFamily: fontFamily.sansRegular,
+    fontSize: 12,
+    color: colors.muted,
   },
   sectionTitle: {
     fontFamily: fontFamily.sansBold,

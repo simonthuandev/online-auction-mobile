@@ -10,18 +10,26 @@ export type BidPage = components['schemas']['BidPage'];
 export type GetAuctionsParams =
   operations['auction_get__api_auctions']['parameters']['query'];
 
+export type GetSellerAuctionsParams =
+  operations['auction_get__api_seller_auctions']['parameters']['query'];
+
 export type GetAuctionBidsParams =
   operations['auction_get__api_auctions_id_bids']['parameters']['query'];
 
-export async function getAuctions(params?: GetAuctionsParams): Promise<AuctionPage> {
+async function fetchAuctionPage(
+  endpoint: '/api/auctions' | '/api/seller/auctions',
+  params?: GetAuctionsParams | GetSellerAuctionsParams
+): Promise<AuctionPage> {
   const cleanParams: Record<string, string | number> = {};
   if (params?.page) cleanParams.page = params.page;
   if (params?.pageSize) cleanParams.pageSize = params.pageSize;
   if (params?.status?.trim()) cleanParams.status = params.status.trim();
   if (params?.search?.trim()) cleanParams.search = params.search.trim();
-  if (params?.categoryId?.trim()) cleanParams.categoryId = params.categoryId.trim();
+  if (params && 'categoryId' in params && params.categoryId?.trim()) {
+    cleanParams.categoryId = params.categoryId.trim();
+  }
 
-  const response = await apiClient.get<AuctionPage>('/api/auctions', {
+  const response = await apiClient.get<AuctionPage>(endpoint, {
     params: cleanParams,
   });
 
@@ -32,6 +40,16 @@ export async function getAuctions(params?: GetAuctionsParams): Promise<AuctionPa
     pageSize: typeof data?.pageSize === 'number' ? data.pageSize : params?.pageSize ?? 20,
     total: typeof data?.total === 'number' ? data.total : 0,
   };
+}
+
+export async function getAuctions(params?: GetAuctionsParams): Promise<AuctionPage> {
+  return fetchAuctionPage('/api/auctions', params);
+}
+
+export async function getSellerAuctions(
+  params?: GetSellerAuctionsParams
+): Promise<AuctionPage> {
+  return fetchAuctionPage('/api/seller/auctions', params);
 }
 
 export async function getAuctionById(id: string): Promise<Auction> {

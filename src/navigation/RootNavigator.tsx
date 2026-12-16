@@ -12,6 +12,7 @@ import ProductDetailScreen from '../features/products/screens/ProductDetailScree
 import AuctionRoomScreen from '../features/auctions/screens/AuctionRoomScreen';
 import OrderDetailScreen from '../features/orders/screens/OrderDetailScreen';
 import PaymentReturnScreen from '../features/payments/screens/PaymentReturnScreen';
+import SellerOverviewScreen from '../features/seller/screens/SellerOverviewScreen';
 import { useNotificationSocket } from '../features/notifications/hooks/useNotificationSocket';
 import { onUnauthorized } from '../api/client';
 import { showToast } from '../components';
@@ -112,6 +113,11 @@ export default function RootNavigator() {
           name="PaymentReturn"
           component={PaymentReturnScreen}
           options={{ title: 'Kết quả thanh toán' }}
+        />
+        <Stack.Screen
+          name="SellerOverview"
+          component={SellerOverviewScreen}
+          options={{ title: 'Kênh người bán' }}
         />
       </Stack.Navigator>
     </>

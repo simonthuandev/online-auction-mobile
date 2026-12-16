@@ -24,6 +24,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       AuctionRoom: 'auctions/:auctionId',
       OrderDetail: 'orders/:orderId',
       PaymentReturn: 'payment-return',
+      SellerOverview: 'seller',
     },
   },
 };
