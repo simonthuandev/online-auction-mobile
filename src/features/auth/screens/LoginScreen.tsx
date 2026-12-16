@@ -18,9 +18,12 @@ import { resetToMainTabs } from '../../../navigation/navigationRef';
 import { ErrorBoundary, showToast } from '../../../components';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { AuthShell } from '../components/AuthShell';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { PasswordInput } from '../components/PasswordInput';
 import { useLoginMutation } from '../hooks/useAuth';
+import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { loginSchema, type LoginFormValues } from '../schemas/auth.schema';
+import { mapAuthErrorMessage } from '../utils/googleAuthHelper';
 
 function LoginScreenContent() {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList, 'Login'>>();
@@ -29,6 +32,10 @@ function LoginScreenContent() {
   const [apiError, setApiError] = useState<string | null>(null);
 
   const loginMutation = useLoginMutation();
+  const { signInWithGoogle, isLoading: isGoogleLoading } = useGoogleAuth({
+    onError: setApiError,
+  });
+  const isSubmitting = loginMutation.isPending || isGoogleLoading;
 
   const {
     control,
@@ -64,11 +71,7 @@ function LoginScreenContent() {
       });
       resetToMainTabs();
     } catch (err) {
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.';
-      setApiError(message);
+      setApiError(mapAuthErrorMessage(err, 'login'));
     }
   };
 
@@ -162,11 +165,11 @@ function LoginScreenContent() {
         />
 
         <TouchableOpacity
-          style={[styles.submitButton, loginMutation.isPending && styles.submitButtonDisabled]}
+          style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
           onPress={() => {
             void handleSubmit(onSubmit)();
           }}
-          disabled={loginMutation.isPending}
+          disabled={isSubmitting}
           activeOpacity={0.85}
           accessibilityRole="button"
         >
@@ -176,6 +179,21 @@ function LoginScreenContent() {
             <Text style={styles.submitButtonText}>Đăng nhập</Text>
           )}
         </TouchableOpacity>
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>Hoặc</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <GoogleSignInButton
+          onPress={() => {
+            setApiError(null);
+            void signInWithGoogle();
+          }}
+          loading={isGoogleLoading}
+          disabled={loginMutation.isPending}
+        />
       </View>
     </AuthShell>
   );
@@ -274,5 +292,20 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sansSemiBold,
     fontSize: 14,
     color: colors.white,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: layout.borderWidth,
+    backgroundColor: colors.hairline,
+  },
+  dividerText: {
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 12,
+    color: colors.muted,
   },
 });
