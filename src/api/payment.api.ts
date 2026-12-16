@@ -16,6 +16,11 @@ export interface CreatePaymentRequest {
   idempotencyKey: string;
 }
 
+export interface VnpayReturnResponse {
+  RspCode: string;
+  Message: string;
+}
+
 /**
  * Fetches current payment attempt for an order.
  * Returns null cleanly when BE responds 404 (no payment created yet).
@@ -52,6 +57,19 @@ export async function createPayment({
     headers: {
       'Idempotency-Key': idempotencyKey,
     },
+  });
+  return response.data;
+}
+
+/**
+ * Forwards VNPay return query params to backend for signature verification.
+ * Read-only; calls GET /api/payments/vnpay/return.
+ */
+export async function verifyVnpayReturn(
+  query: Record<string, string>
+): Promise<VnpayReturnResponse> {
+  const response = await apiClient.get<VnpayReturnResponse>('/api/payments/vnpay/return', {
+    params: query,
   });
   return response.data;
 }

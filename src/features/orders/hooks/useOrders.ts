@@ -146,6 +146,13 @@ export function useCreatePaymentMutation(orderId: string) {
       if (error?.status === 409) {
         void queryClient.invalidateQueries({ queryKey: orderKeys.payment(orderId) });
         void queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
+        void queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
+        showToast({
+          type: 'info',
+          title: 'Trạng thái thanh toán đã thay đổi',
+          message: 'Hệ thống đã tải lại trạng thái mới nhất cho đơn hàng.',
+        });
+        return;
       }
 
       showToast({
@@ -153,7 +160,7 @@ export function useCreatePaymentMutation(orderId: string) {
         title: 'Không thể tạo thanh toán',
         message:
           error?.status === 501
-            ? 'Cổng thanh toán VNPay hiện chưa được cấu hình.'
+            ? 'Cổng thanh toán VNPay chưa được cấu hình — vui lòng chọn thanh toán COD.'
             : error?.message || 'Vui lòng thử lại sau.',
       });
     },

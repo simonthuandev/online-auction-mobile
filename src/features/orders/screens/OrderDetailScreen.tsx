@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import { ChevronRight, PackageX, Receipt, RotateCcw } from 'lucide-react-native';
 import type { PaymentMethod } from '../../../api/payment.api';
@@ -22,6 +22,7 @@ import {
   ErrorState,
   Skeleton,
   StatusBadge,
+  showToast,
 } from '../../../components';
 import { generateIdempotencyKey } from '../../../lib/idempotency';
 import { formatVnd } from '../../../lib/money';
@@ -29,6 +30,7 @@ import type { AppNavigationProp, RootStackParamList } from '../../../navigation/
 import { useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { formatShortAuctionCode } from '../../auctions/utils/auctionHelper';
+import { hasPendingVnpayUrl, isSafeHttpUrl } from '../../payments/utils/vnpayHelper';
 import { OrderStatusStepper } from '../components/OrderStatusStepper';
 import { PaymentPanel } from '../components/PaymentPanel';
 import {
@@ -89,11 +91,40 @@ function OrderDetailScreenContent() {
 
   const order = orderQuery.data;
   const payment = paymentQuery.data;
+  const { refetch: refetchOrder } = orderQuery;
+  const { refetch: refetchPayment } = paymentQuery;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated && orderId?.trim()) {
+        void refetchOrder();
+        void refetchPayment();
+      }
+    }, [isAuthenticated, orderId, refetchOrder, refetchPayment])
+  );
 
   const handleRefresh = useCallback(() => {
     if (!isAuthenticated) return;
-    void Promise.all([orderQuery.refetch(), paymentQuery.refetch()]);
-  }, [isAuthenticated, orderQuery, paymentQuery]);
+    void Promise.all([refetchOrder(), refetchPayment()]);
+  }, [isAuthenticated, refetchOrder, refetchPayment]);
+
+  const handleOpenVnpayWebView = useCallback(
+    (paymentUrl: string) => {
+      if (!order?.id || !isSafeHttpUrl(paymentUrl)) {
+        showToast({
+          type: 'error',
+          title: 'Không thể mở cổng VNPay',
+          message: 'Liên kết thanh toán VNPay không hợp lệ.',
+        });
+        return;
+      }
+      navigation.navigate('VnpayWebView', {
+        paymentUrl: paymentUrl.trim(),
+        orderId: order.id,
+      });
+    },
+    [navigation, order]
+  );
 
   const executeCreatePayment = useCallback(async () => {
     const targetOrderId = order?.id;
@@ -115,11 +146,23 @@ function OrderDetailScreenContent() {
     };
 
     try {
-      await createPaymentMutation.mutateAsync({
+      const createdPayment = await createPaymentMutation.mutateAsync({
         paymentMethod: selectedMethod,
         idempotencyKey,
       });
       pendingKeyRef.current = null;
+
+      if (selectedMethod === 'VNPAY') {
+        if (isSafeHttpUrl(createdPayment?.paymentUrl)) {
+          handleOpenVnpayWebView(createdPayment.paymentUrl as string);
+        } else {
+          showToast({
+            type: 'error',
+            title: 'Không thể mở VNPay',
+            message: 'Không nhận được liên kết thanh toán VNPay hợp lệ.',
+          });
+        }
+      }
     } catch (err) {
       const apiErr = err as AppApiError | undefined;
       if (
@@ -131,11 +174,19 @@ function OrderDetailScreenContent() {
       ) {
         pendingKeyRef.current = null;
       }
+      if (apiErr?.status === 501 && selectedMethod === 'VNPAY') {
+        setSelectedMethod('COD');
+      }
     }
-  }, [createPaymentMutation, order, selectedMethod]);
+  }, [createPaymentMutation, handleOpenVnpayWebView, order, selectedMethod]);
 
   const handleRequestPayment = useCallback(() => {
     if (!order) return;
+
+    if (selectedMethod === 'VNPAY') {
+      void executeCreatePayment();
+      return;
+    }
 
     Alert.alert(
       'Xác nhận yêu cầu thanh toán COD',
@@ -150,7 +201,7 @@ function OrderDetailScreenContent() {
         },
       ]
     );
-  }, [executeCreatePayment, order]);
+  }, [executeCreatePayment, order, selectedMethod]);
 
   if (!isAuthenticated) {
     return (
@@ -221,8 +272,9 @@ function OrderDetailScreenContent() {
     order.status === 'PENDING_PAYMENT' &&
     (!payment || payment.status === 'FAILED' || payment.status === 'EXPIRED');
 
-  const isPendingCodConfirmation =
+  const isPendingPaymentAttempt =
     order.status === 'PENDING_PAYMENT' && payment?.status === 'PENDING';
+  const isPendingVnpay = hasPendingVnpayUrl(payment);
 
   return (
     <View style={styles.container}>
@@ -336,6 +388,7 @@ function OrderDetailScreenContent() {
           isBuyer={isBuyer}
           selectedMethod={selectedMethod}
           onSelectMethod={setSelectedMethod}
+          onResumeVnpay={handleOpenVnpayWebView}
         />
       </ScrollView>
 
@@ -364,31 +417,52 @@ function OrderDetailScreenContent() {
                 <ActivityIndicator size="small" color={colors.white} />
               ) : (
                 <Text style={styles.payButtonText} numberOfLines={1}>
-                  Yêu cầu thanh toán COD
+                  {selectedMethod === 'VNPAY'
+                    ? 'Thanh toán qua VNPay'
+                    : 'Yêu cầu thanh toán COD'}
                 </Text>
               )}
             </TouchableOpacity>
           </View>
         </SafeAreaView>
-      ) : isPendingCodConfirmation ? (
+      ) : isPendingPaymentAttempt ? (
         <SafeAreaView style={styles.footerSafe} edges={['bottom']}>
           <View style={styles.footerBar}>
             <View style={styles.footerAmountCol}>
-              <Text style={styles.footerLabel}>Trạng thái COD</Text>
+              <Text style={styles.footerLabel}>
+                {isPendingVnpay ? 'Trạng thái VNPay' : 'Trạng thái COD'}
+              </Text>
               <Text style={styles.footerPendingText} numberOfLines={1}>
-                Chờ xác nhận thu tiền
+                {isPendingVnpay
+                  ? isBuyer
+                    ? 'Chờ hoàn tất thanh toán'
+                    : 'Chờ người mua thanh toán'
+                  : 'Chờ xác nhận thu tiền'}
               </Text>
             </View>
 
-            <TouchableOpacity
-              style={styles.refreshStatusBtn}
-              onPress={handleRefresh}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              <RotateCcw size={15} color={colors.ink} strokeWidth={1.5} />
-              <Text style={styles.refreshStatusText}>Cập nhật</Text>
-            </TouchableOpacity>
+            {isPendingVnpay && isBuyer && payment?.paymentUrl ? (
+              <TouchableOpacity
+                style={styles.payButton}
+                onPress={() => handleOpenVnpayWebView(payment.paymentUrl as string)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                <Text style={styles.payButtonText} numberOfLines={1}>
+                  Tiếp tục VNPay
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.refreshStatusBtn}
+                onPress={handleRefresh}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                <RotateCcw size={15} color={colors.ink} strokeWidth={1.5} />
+                <Text style={styles.refreshStatusText}>Cập nhật</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </SafeAreaView>
       ) : null}

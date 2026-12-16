@@ -21,7 +21,15 @@ export type RootStackParamList = {
   ProductDetail: { productId: string };
   AuctionRoom: { auctionId: string };
   OrderDetail: { orderId: string };
-  PaymentReturn: { status?: string; orderId?: string; vnp_ResponseCode?: string } | undefined;
+  VnpayWebView: { paymentUrl: string; orderId: string };
+  PaymentReturn:
+    | {
+        status?: string;
+        orderId?: string;
+        vnp_ResponseCode?: string;
+        vnpQuery?: Record<string, string>;
+      }
+    | undefined;
   SellerOverview: undefined;
 };
 
