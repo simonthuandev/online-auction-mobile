@@ -13,6 +13,7 @@ import type { Payment, PaymentMethod } from '../../../api/payment.api';
 import { Skeleton, StatusBadge } from '../../../components';
 import { formatVnd } from '../../../lib/money';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
+import { hasPendingVnpayUrl } from '../../payments/utils/vnpayHelper';
 import { formatShortPaymentCode, isVnpayEnabled } from '../utils/orderHelper';
 
 export interface PaymentPanelProps {
@@ -25,6 +26,7 @@ export interface PaymentPanelProps {
   isBuyer: boolean;
   selectedMethod: PaymentMethod;
   onSelectMethod: (method: PaymentMethod) => void;
+  onResumeVnpay?: (paymentUrl: string) => void;
 }
 
 export function PaymentPanel({
@@ -37,8 +39,10 @@ export function PaymentPanel({
   isBuyer,
   selectedMethod,
   onSelectMethod,
+  onResumeVnpay,
 }: PaymentPanelProps) {
   const vnpayEnabled = isVnpayEnabled();
+  const isPendingVnpay = hasPendingVnpayUrl(payment);
   const canInitiateMethod =
     isBuyer &&
     order.status === 'PENDING_PAYMENT' &&
@@ -90,13 +94,36 @@ export function PaymentPanel({
           </View>
 
           {payment.status === 'PENDING' ? (
-            <View style={styles.noticeAmber}>
-              <Clock size={16} color={colors.amber} strokeWidth={1.5} />
-              <Text style={styles.noticeAmberText}>
-                Yêu cầu thanh toán COD đang chờ quản trị viên xác nhận thu tiền (hạn 7 ngày).
-                Kéo xuống để cập nhật trạng thái mới nhất.
-              </Text>
-            </View>
+            isPendingVnpay ? (
+              <View style={styles.pendingVnpayWrap}>
+                <View style={styles.noticeAmber}>
+                  <Clock size={16} color={colors.amber} strokeWidth={1.5} />
+                  <Text style={styles.noticeAmberText}>
+                    Yêu cầu thanh toán VNPay đang chờ hoàn tất. Nếu bạn vừa thanh toán xong, hệ thống sẽ tự động cập nhật sau khi nhận IPN.
+                  </Text>
+                </View>
+
+                {isBuyer && onResumeVnpay && payment.paymentUrl ? (
+                  <TouchableOpacity
+                    style={styles.resumeVnpayBtn}
+                    onPress={() => onResumeVnpay(payment.paymentUrl as string)}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                  >
+                    <CreditCard size={16} color={colors.white} strokeWidth={1.5} />
+                    <Text style={styles.resumeVnpayBtnText}>Tiếp tục thanh toán VNPay</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : (
+              <View style={styles.noticeAmber}>
+                <Clock size={16} color={colors.amber} strokeWidth={1.5} />
+                <Text style={styles.noticeAmberText}>
+                  Yêu cầu thanh toán COD đang chờ quản trị viên xác nhận thu tiền (hạn 7 ngày).
+                  Kéo xuống để cập nhật trạng thái mới nhất.
+                </Text>
+              </View>
+            )
           ) : payment.status === 'SUCCESS' ? (
             <View style={styles.noticeEmerald}>
               <CheckCircle2 size={16} color={colors.emerald} strokeWidth={1.5} />
@@ -316,6 +343,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: colors.amber,
+  },
+  pendingVnpayWrap: {
+    gap: spacing.sm,
+  },
+  resumeVnpayBtn: {
+    minHeight: layout.minTouchTarget,
+    borderRadius: radius.md,
+    backgroundColor: colors.vermilion,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  resumeVnpayBtnText: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 13,
+    color: colors.white,
   },
   noticeEmerald: {
     marginTop: spacing.xs,
