@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react-native';
 import type { Auction } from '../../../api/auction.api';
 import { AppImage, StatusBadge } from '../../../components';
 import { formatVnd } from '../../../lib/money';
+import { useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { formatShortAuctionCode } from '../utils/auctionHelper';
 import { CountdownText } from './CountdownText';
@@ -15,9 +16,13 @@ export interface AuctionCardProps {
 }
 
 export function AuctionCard({ auction, onPress, onCountdownExpire }: AuctionCardProps) {
+  const currentUser = useAppSelector((state) => state.auth.user);
   const isActive = auction?.status === 'ACTIVE';
   const isPending = auction?.status === 'PENDING';
   const isEnded = auction?.status === 'ENDED';
+  const isLeading = Boolean(
+    isActive && currentUser?.id && auction?.leadingBidderId === currentUser.id
+  );
 
   const priceLabel = isEnded
     ? 'Giá chốt'
@@ -73,6 +78,14 @@ export function AuctionCard({ auction, onPress, onCountdownExpire }: AuctionCard
           <Text style={styles.title} numberOfLines={2}>
             {auction?.productTitle ?? 'Sản phẩm đấu giá'}
           </Text>
+
+          {isLeading ? (
+            <View style={styles.leadingPill}>
+              <Text style={styles.leadingPillText} numberOfLines={1}>
+                Đang dẫn đầu
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.footer}>
@@ -164,6 +177,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 19,
     color: colors.ink,
+  },
+  leadingPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.emeraldSoft,
+  },
+  leadingPillText: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 11,
+    color: colors.emerald,
   },
   footer: {
     paddingTop: spacing.sm,

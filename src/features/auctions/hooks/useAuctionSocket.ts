@@ -183,6 +183,7 @@ export function useAuctionSocket({
           return {
             ...existing,
             currentPrice: nextPrice,
+            leadingBidderId: nextBidderId ?? existing.leadingBidderId,
             version: payload.version,
           };
         });
