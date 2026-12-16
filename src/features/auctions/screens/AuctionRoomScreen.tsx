@@ -113,7 +113,7 @@ function AuctionRoomScreenContent() {
     }, 350);
   }, []);
 
-  const restLeaderId = bidsQuery.bids[0]?.bidderId ?? null;
+  const restLeaderId = auction?.leadingBidderId ?? bidsQuery.bids[0]?.bidderId ?? null;
 
   const { isSubscribed, realtimeLeader } = useAuctionSocket({
     auctionId,
@@ -122,7 +122,7 @@ function AuctionRoomScreenContent() {
     onPriceUpdated: triggerPriceFlash,
   });
 
-  // Determine leading bidder from latest realtime event (if >= REST version) or bids[0]
+  // Determine leading bidder from latest realtime event (if >= REST version) or auction.leadingBidderId / bids[0]
   const leadingBidderId = useMemo(() => {
     if (realtimeLeader && realtimeLeader.version >= (auction?.version ?? 0)) {
       return realtimeLeader.bidderId;
@@ -135,7 +135,10 @@ function AuctionRoomScreenContent() {
   );
 
   const hasBids =
-    bidsQuery.totalBids > 0 || bidsQuery.bids.length > 0 || Boolean(realtimeLeader);
+    bidsQuery.totalBids > 0 ||
+    bidsQuery.bids.length > 0 ||
+    Boolean(auction?.leadingBidderId) ||
+    Boolean(realtimeLeader);
 
   const productThumbnail = auction?.productThumbnail ?? null;
 

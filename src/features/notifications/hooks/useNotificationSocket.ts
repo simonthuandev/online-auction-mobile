@@ -15,6 +15,7 @@ import {
   useUnreadNotificationCountQuery,
 } from './useNotifications';
 import { resolveNotificationTarget } from '../utils/notificationHelper';
+import { orderKeys } from '../../orders/hooks/useOrders';
 
 const MAX_SEEN_IDS = 200;
 
@@ -158,6 +159,19 @@ export function useNotificationSocket(): void {
       }
 
       triggerNotificationHaptic(payload.type);
+
+      if (payload.type === 'PAYMENT_SUCCESS' || payload.type === 'AUCTION_WON') {
+        void queryClient.invalidateQueries({ queryKey: orderKeys.all });
+        const rawOrderId =
+          payload.metadata && typeof payload.metadata === 'object'
+            ? (payload.metadata as Record<string, unknown>).orderId
+            : undefined;
+        const orderId = typeof rawOrderId === 'string' ? rawOrderId.trim() : '';
+        if (orderId) {
+          void queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
+          void queryClient.invalidateQueries({ queryKey: orderKeys.payment(orderId) });
+        }
+      }
 
       if (AppState.currentState === 'active') {
         showToast({
