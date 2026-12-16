@@ -12,6 +12,7 @@ import ProductDetailScreen from '../features/products/screens/ProductDetailScree
 import AuctionRoomScreen from '../features/auctions/screens/AuctionRoomScreen';
 import OrderDetailScreen from '../features/orders/screens/OrderDetailScreen';
 import PaymentReturnScreen from '../features/payments/screens/PaymentReturnScreen';
+import VnpayWebViewScreen from '../features/payments/screens/VnpayWebViewScreen';
 import SellerOverviewScreen from '../features/seller/screens/SellerOverviewScreen';
 import { useNotificationSocket } from '../features/notifications/hooks/useNotificationSocket';
 import { onUnauthorized } from '../api/client';
@@ -108,6 +109,11 @@ export default function RootNavigator() {
           name="OrderDetail"
           component={OrderDetailScreen}
           options={{ title: 'Chi tiết đơn hàng' }}
+        />
+        <Stack.Screen
+          name="VnpayWebView"
+          component={VnpayWebViewScreen}
+          options={{ title: 'Thanh toán VNPay' }}
         />
         <Stack.Screen
           name="PaymentReturn"
