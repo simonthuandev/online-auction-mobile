@@ -17,9 +17,12 @@ import { resetToMainTabs } from '../../../navigation/navigationRef';
 import { ErrorBoundary, showToast } from '../../../components';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { AuthShell } from '../components/AuthShell';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { PasswordInput } from '../components/PasswordInput';
 import { useRegisterMutation } from '../hooks/useAuth';
+import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { registerSchema, type RegisterFormValues } from '../schemas/auth.schema';
+import { mapAuthErrorMessage } from '../utils/googleAuthHelper';
 
 function RegisterScreenContent() {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList, 'Register'>>();
@@ -27,6 +30,10 @@ function RegisterScreenContent() {
   const [apiError, setApiError] = useState<string | null>(null);
 
   const registerMutation = useRegisterMutation();
+  const { signInWithGoogle, isLoading: isGoogleLoading } = useGoogleAuth({
+    onError: setApiError,
+  });
+  const isSubmitting = registerMutation.isPending || isGoogleLoading;
 
   const {
     control,
@@ -60,11 +67,7 @@ function RegisterScreenContent() {
       });
       navigation.replace('Login', { email: trimmedEmail });
     } catch (err) {
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Không thể đăng ký tài khoản. Vui lòng thử lại.';
-      setApiError(message);
+      setApiError(mapAuthErrorMessage(err, 'register'));
     }
   };
 
@@ -196,12 +199,12 @@ function RegisterScreenContent() {
         <TouchableOpacity
           style={[
             styles.submitButton,
-            registerMutation.isPending && styles.submitButtonDisabled,
+            isSubmitting && styles.submitButtonDisabled,
           ]}
           onPress={() => {
             void handleSubmit(onSubmit)();
           }}
-          disabled={registerMutation.isPending}
+          disabled={isSubmitting}
           activeOpacity={0.85}
           accessibilityRole="button"
         >
@@ -211,6 +214,21 @@ function RegisterScreenContent() {
             <Text style={styles.submitButtonText}>Đăng ký</Text>
           )}
         </TouchableOpacity>
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>Hoặc</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <GoogleSignInButton
+          onPress={() => {
+            setApiError(null);
+            void signInWithGoogle();
+          }}
+          loading={isGoogleLoading}
+          disabled={registerMutation.isPending}
+        />
       </View>
     </AuthShell>
   );
@@ -309,5 +327,20 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sansSemiBold,
     fontSize: 14,
     color: colors.white,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: layout.borderWidth,
+    backgroundColor: colors.hairline,
+  },
+  dividerText: {
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 12,
+    color: colors.muted,
   },
 });
