@@ -16,6 +16,16 @@ export type UpdateProfilePayload = NonNullable<
   operations['auth_patch__api_auth_me']['requestBody']
 >['content']['application/json'];
 
+export type GoogleAuthUrlParams =
+  operations['auth_get__api_auth_google_url']['parameters']['query'];
+
+export type GoogleAuthUrlResponse =
+  operations['auth_get__api_auth_google_url']['responses'][200]['content']['application/json'];
+
+export type GoogleLoginPayload = NonNullable<
+  operations['auth_post__api_auth_google']['requestBody']
+>['content']['application/json'];
+
 export type LogoutResponse =
   operations['auth_post__api_auth_logout']['responses'][200]['content']['application/json'];
 
@@ -43,6 +53,35 @@ export async function logout(refreshToken: string): Promise<LogoutResponse> {
   const response = await apiClient.post<LogoutResponse>('/api/auth/logout', {
     refreshToken,
   });
+  return response.data;
+}
+
+export async function getGoogleAuthUrl(
+  params?: GoogleAuthUrlParams
+): Promise<GoogleAuthUrlResponse> {
+  const cleanParams: Record<string, string> = {};
+  if (params?.redirectUri?.trim()) cleanParams.redirectUri = params.redirectUri.trim();
+  if (params?.state?.trim()) cleanParams.state = params.state.trim();
+
+  const response = await apiClient.get<GoogleAuthUrlResponse>('/api/auth/google/url', {
+    params: cleanParams,
+  });
+  return response.data;
+}
+
+export async function loginWithGoogle(payload: GoogleLoginPayload): Promise<AuthTokens> {
+  const cleanBody: Record<string, string> = {};
+  if (typeof payload.code === 'string' && payload.code.trim()) {
+    cleanBody.code = payload.code.trim();
+  }
+  if (typeof payload.redirectUri === 'string' && payload.redirectUri.trim()) {
+    cleanBody.redirectUri = payload.redirectUri.trim();
+  }
+  if (typeof payload.idToken === 'string' && payload.idToken.trim()) {
+    cleanBody.idToken = payload.idToken.trim();
+  }
+
+  const response = await apiClient.post<AuthTokens>('/api/auth/google', cleanBody);
   return response.data;
 }
 

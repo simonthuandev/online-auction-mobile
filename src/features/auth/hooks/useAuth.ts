@@ -6,6 +6,7 @@ import {
   logout,
   register,
   updateMe,
+  type AuthTokens,
   type AuthUser,
   type LoginPayload,
   type RegisterPayload,
@@ -15,7 +16,7 @@ import { AppApiError } from '../../../api/client';
 import { showToast } from '../../../components';
 import { connectSockets, disconnectSockets } from '../../../lib/socket';
 import { tokenStorage } from '../../../storage/tokenStorage';
-import { store, useAppDispatch } from '../../../store';
+import { store, useAppDispatch, type AppDispatch } from '../../../store';
 import { clearAuth, setAuth, setUser } from '../../../store/authSlice';
 
 export const authKeys = {
@@ -139,6 +140,49 @@ export function useMeQuery(enabled: boolean) {
 }
 
 /**
+ * Completes an authenticated session from tokens:
+ * persists tokens in SecureStore -> verifies active user via GET /api/auth/me
+ * -> seeds query cache, updates Redux auth state, and connects authenticated sockets.
+ */
+export async function completeSessionFromTokens(
+  tokens: AuthTokens,
+  queryClient: QueryClient,
+  dispatch: AppDispatch
+): Promise<AuthUser> {
+  if (!tokens?.accessToken || !tokens?.refreshToken) {
+    throw new AppApiError(
+      'Phản hồi đăng nhập không hợp lệ từ máy chủ.',
+      'INVALID_LOGIN_RESPONSE'
+    );
+  }
+
+  await tokenStorage.setTokens(tokens);
+
+  try {
+    const user = await getMe();
+    if (user?.isActive === false) {
+      await clearLocalAuthSession(queryClient);
+      throw new AppApiError(
+        'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.',
+        'ACCOUNT_DISABLED',
+        401
+      );
+    }
+
+    queryClient.setQueryData(authKeys.me(), user);
+    dispatch(setAuth({ user }));
+    await connectSockets().catch((err) => {
+      console.warn('[completeSessionFromTokens] Socket connect warning:', err);
+    });
+    return user;
+  } catch (err) {
+    await tokenStorage.clearTokens();
+    dispatch(clearAuth());
+    throw err;
+  }
+}
+
+/**
  * Logs in via POST /api/auth/login -> stores tokens in SecureStore -> loads GET /api/auth/me
  * -> syncs Redux & reconnects authenticated sockets.
  */
@@ -149,37 +193,7 @@ export function useLoginMutation() {
   return useMutation<AuthUser, AppApiError, LoginPayload>({
     mutationFn: async (payload) => {
       const tokens = await login(payload);
-      if (!tokens?.accessToken || !tokens?.refreshToken) {
-        throw new AppApiError(
-          'Phản hồi đăng nhập không hợp lệ từ máy chủ.',
-          'INVALID_LOGIN_RESPONSE'
-        );
-      }
-
-      await tokenStorage.setTokens(tokens);
-
-      try {
-        const user = await getMe();
-        if (user?.isActive === false) {
-          await clearLocalAuthSession(queryClient);
-          throw new AppApiError(
-            'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.',
-            'ACCOUNT_DISABLED',
-            401
-          );
-        }
-
-        queryClient.setQueryData(authKeys.me(), user);
-        dispatch(setAuth({ user }));
-        await connectSockets().catch((err) => {
-          console.warn('[useLoginMutation] Socket connect warning:', err);
-        });
-        return user;
-      } catch (err) {
-        await tokenStorage.clearTokens();
-        dispatch(clearAuth());
-        throw err;
-      }
+      return completeSessionFromTokens(tokens, queryClient, dispatch);
     },
   });
 }
