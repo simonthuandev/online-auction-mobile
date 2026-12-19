@@ -41,9 +41,9 @@ src/
 ## 3. Quy chuẩn Giao diện & Design System (`docs/DESIGN.md`)
 
 1. **Styling & Tokens:** Dùng `StyleSheet.create` kết hợp token từ `src/theme/` (`colors`, `fontFamily`, `typography`, `spacing`, `radius`, `layout`).
-2. **Bảng màu AuctionHub (Light Mode Only):**
-   - Nền chính `canvas` (`#F7F6F2`), card/header `surface` (`#FFFFFF`), viền `1px` `hairline` (`#E2DFD7`), chữ chính `ink` (`#141413`), chữ phụ `muted` (`#5C5C58`), màu nhấn `vermilion` (`#D9381E`).
-   - **CẤM** dùng màu `#2563EB`, nền slate `#F8FAFC`, Dark Mode toggle, hoặc đổ bóng nặng thay cho viền `1px`.
+2. **Bảng màu "Auction Trust" (Light Mode Only):**
+   - Nền chính `canvas` (`#F8F9FF`), card/header `surface` (`#FFFFFF`), ô giá & input `surfaceLow` (`#EFF4FF`), viền `1px` `hairline` (`#E2E8F0`), chữ chính `ink` (`#0F172A`), chữ phụ `muted` (`#475569`), màu chủ đạo `primary` (`#2563EB`), trạng thái live/cảnh báo gấp/lỗi `dangerStrong` (`#DC2626` / `danger`: `#EF4444`), thành công `emeraldStrong` (`#047857`), chờ xử lý `amberStrong` (`#B45309`).
+   - Dùng nền hex đặc cho badge trạng thái (tránh `rgba` trong suốt khi đè trên ảnh) và không thêm Dark Mode toggle.
 3. **Typography & Icons:**
    - Dùng `PlusJakartaSans_*` cho văn bản tiếng Việt; bắt buộc dùng `JetBrainsMono_*` + `tabular-nums` cho tiền VND, đồng hồ đếm ngược và ID.
    - Dùng `lucide-react-native` (`strokeWidth={1.5}`), **CẤM** dùng Emoji làm icon UI.

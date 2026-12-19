@@ -10,7 +10,7 @@ export interface SkeletonProps {
 }
 
 /**
- * Flat Warm Stone (#EFECE6) skeleton placeholder aligned with DESIGN.md.
+ * Soft-blue surfaceContainer (#E5EEFF) skeleton placeholder aligned with Auction Trust DESIGN.md.
  */
 export function Skeleton({
   width = '100%',
@@ -70,13 +70,13 @@ export function CardSkeleton() {
 
 const styles = StyleSheet.create({
   block: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceContainer,
   },
   card: {
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     overflow: 'hidden',
   },
   cardBody: {

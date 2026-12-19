@@ -46,8 +46,8 @@ function HairlineToast({ accentColor, icon, text1, text2, onPress }: HairlineToa
 const toastConfig: ToastConfig = {
   success: ({ text1, text2, onPress }: ToastConfigParams<unknown>) => (
     <HairlineToast
-      accentColor={colors.emerald}
-      icon={<CheckCircle2 size={18} color={colors.emerald} strokeWidth={1.5} />}
+      accentColor={colors.emeraldStrong}
+      icon={<CheckCircle2 size={18} color={colors.emeraldStrong} strokeWidth={1.75} />}
       text1={text1}
       text2={text2}
       onPress={onPress}
@@ -55,8 +55,8 @@ const toastConfig: ToastConfig = {
   ),
   warning: ({ text1, text2, onPress }: ToastConfigParams<unknown>) => (
     <HairlineToast
-      accentColor={colors.amber}
-      icon={<AlertTriangle size={18} color={colors.amber} strokeWidth={1.5} />}
+      accentColor={colors.amberStrong}
+      icon={<AlertTriangle size={18} color={colors.amberStrong} strokeWidth={1.75} />}
       text1={text1}
       text2={text2}
       onPress={onPress}
@@ -64,8 +64,8 @@ const toastConfig: ToastConfig = {
   ),
   error: ({ text1, text2, onPress }: ToastConfigParams<unknown>) => (
     <HairlineToast
-      accentColor={colors.vermilion}
-      icon={<XCircle size={18} color={colors.vermilion} strokeWidth={1.5} />}
+      accentColor={colors.dangerStrong}
+      icon={<XCircle size={18} color={colors.dangerStrong} strokeWidth={1.75} />}
       text1={text1}
       text2={text2}
       onPress={onPress}
@@ -73,8 +73,8 @@ const toastConfig: ToastConfig = {
   ),
   info: ({ text1, text2, onPress }: ToastConfigParams<unknown>) => (
     <HairlineToast
-      accentColor={colors.ink}
-      icon={<Bell size={18} color={colors.ink} strokeWidth={1.5} />}
+      accentColor={colors.primary}
+      icon={<Bell size={18} color={colors.primary} strokeWidth={1.75} />}
       text1={text1}
       text2={text2}
       onPress={onPress}
@@ -82,8 +82,8 @@ const toastConfig: ToastConfig = {
   ),
   notification: ({ text1, text2, onPress }: ToastConfigParams<unknown>) => (
     <HairlineToast
-      accentColor={colors.vermilion}
-      icon={<Bell size={18} color={colors.vermilion} strokeWidth={1.5} />}
+      accentColor={colors.primary}
+      icon={<Bell size={18} color={colors.primary} strokeWidth={1.75} />}
       text1={text1}
       text2={text2}
       onPress={onPress}
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     borderLeftWidth: 4,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     gap: spacing.md,
@@ -154,13 +154,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.ink,
   },
   message: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     color: colors.muted,
   },
 });

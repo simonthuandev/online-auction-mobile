@@ -1,25 +1,52 @@
 /**
- * AuctionHub Color Palette — strictly aligned with docs/DESIGN.md.
- * Light mode only. Never use generic blue (#2563EB) or slate backgrounds.
+ * AuctionHub Color Palette — "Auction Trust" Design System aligned with Web docs/DESIGN.md.
+ * Light mode only.
  */
 export const colors = {
-  // 9 canonical semantic tokens
-  canvas: '#F7F6F2',
+  // Canonical surfaces & text
+  canvas: '#F8F9FF',
   surface: '#FFFFFF',
-  stone: '#EFECE6',
-  ink: '#141413',
-  muted: '#5C5C58',
-  hairline: '#E2DFD7',
-  vermilion: '#D9381E',
-  emerald: '#15803D',
-  amber: '#B45309',
+  surfaceLow: '#EFF4FF',
+  surfaceContainer: '#E5EEFF',
+  surfaceHigh: '#DCE8FF',
+  ink: '#0F172A',
+  muted: '#475569',
+  subtle: '#64748B',
+  hairline: '#E2E8F0',
+  outline: '#CBD5E1',
 
-  // Subtle 10% tints for status badges & highlights
-  vermilionSoft: 'rgba(217, 56, 30, 0.10)',
-  emeraldSoft: 'rgba(21, 128, 61, 0.10)',
-  amberSoft: 'rgba(180, 83, 9, 0.10)',
-  inkSoft: 'rgba(20, 20, 19, 0.08)',
+  // Primary Royal Blue (CTAs, highlighted prices, active nav/tabs)
+  primary: '#2563EB',
+  primaryHover: '#1D4ED8',
+  primaryContainer: '#DBEAFE',
+  onPrimaryContainer: '#1E3A8A',
+
+  // Danger / Live Red (ACTIVE badges, <60s countdown, unread dots, errors, destructive CTAs)
+  danger: '#EF4444',
+  dangerStrong: '#DC2626',
+  dangerSoft: '#FEF2F2',
+  dangerBorder: '#FECACA',
+
+  // Success Emerald
+  emerald: '#10B981',
+  emeraldStrong: '#047857',
+  emeraldSoft: '#ECFDF5',
+  emeraldBorder: '#A7F3D0',
+
+  // Warning Amber
+  amber: '#F59E0B',
+  amberStrong: '#B45309',
+  amberSoft: '#FFFBEB',
+  amberBorder: '#FDE68A',
+
+  // Neutral helpers
+  inkSoft: '#E5EEFF',
   white: '#FFFFFF',
+
+  // Temporary aliases for Stage 2 & Stage 3 files (removed in Phase 7)
+  stone: '#EFF4FF',
+  vermilion: '#DC2626',
+  vermilionSoft: '#FEF2F2',
 } as const;
 
 export type ColorToken = keyof typeof colors;

@@ -301,6 +301,48 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sellerId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "NEW",
+                "USED",
+                "LIKE_NEW"
+              ]
+            }
+          },
+          {
+            "name": "hasAppraisal",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "newest",
+                "oldest",
+                "title_asc",
+                "title_desc"
+              ],
+              "default": "newest"
+            }
           }
         ]
       },
@@ -760,6 +802,48 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sellerId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "NEW",
+                "USED",
+                "LIKE_NEW"
+              ]
+            }
+          },
+          {
+            "name": "hasAppraisal",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "newest",
+                "oldest",
+                "title_asc",
+                "title_desc"
+              ],
+              "default": "newest"
+            }
           }
         ]
       },
@@ -898,6 +982,23 @@
                   "status": {
                     "enum": [
                       "DRAFT"
+                    ]
+                  },
+                  "specifications": {
+                    "type": "array",
+                    "maxItems": 30,
+                    "items": {
+                      "$ref": "#/components/schemas/ProductSpecification"
+                    }
+                  },
+                  "appraisal": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ProductAppraisal"
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   }
                 },
@@ -1150,6 +1251,23 @@
                     "enum": [
                       "DRAFT",
                       "READY"
+                    ]
+                  },
+                  "specifications": {
+                    "type": "array",
+                    "maxItems": 30,
+                    "items": {
+                      "$ref": "#/components/schemas/ProductSpecification"
+                    }
+                  },
+                  "appraisal": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ProductAppraisal"
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   }
                 },
@@ -1716,6 +1834,61 @@
         ],
         "additionalProperties": false
       },
+      "ProductSpecification": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "ProductAppraisal": {
+        "type": "object",
+        "properties": {
+          "documentUrl": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150
+          },
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150
+          },
+          "issuedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          }
+        },
+        "required": [
+          "documentUrl"
+        ],
+        "additionalProperties": false
+      },
       "Product": {
         "type": "object",
         "properties": {
@@ -1775,6 +1948,23 @@
               ],
               "additionalProperties": false
             }
+          },
+          "specifications": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/ProductSpecification"
+            }
+          },
+          "appraisal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductAppraisal"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1812,6 +2002,13 @@
               "string",
               "null"
             ]
+          },
+          "categoryId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
