@@ -128,7 +128,7 @@ export default function OrderListScreen() {
           {formatVnd(pendingSummary.total)}
         </Text>
         <Text style={styles.summaryCaption}>
-          {pendingSummary.count} đơn mua đang chờ thanh toán · COD
+          {pendingSummary.count} đơn mua đang chờ thanh toán · COD / VNPay
         </Text>
       </View>
 
@@ -177,7 +177,7 @@ export default function OrderListScreen() {
         <EmptyState
           icon={<Receipt size={24} color={colors.muted} strokeWidth={1.5} />}
           title="Đăng nhập để xem đơn hàng"
-          description="Theo dõi các đơn hàng bạn đã thắng đấu giá hoặc bán thành công và tạo yêu cầu thanh toán COD."
+          description="Theo dõi các đơn hàng bạn đã thắng đấu giá hoặc bán thành công và hoàn tất thanh toán (COD / VNPay)."
           actionLabel="Đăng nhập ngay"
           onAction={() => navigation.navigate('Auth', { screen: 'Login' })}
         />

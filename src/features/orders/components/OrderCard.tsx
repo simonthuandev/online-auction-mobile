@@ -66,7 +66,7 @@ export function OrderCard({ order, currentUserId, onPress }: OrderCardProps) {
             {order?.productTitle ?? 'Sản phẩm đấu giá'}
           </Text>
           <Text style={styles.subtext} numberOfLines={1}>
-            Phiên {formatShortAuctionCode(order?.auctionId)} · COD
+            Phiên {formatShortAuctionCode(order?.auctionId)}
           </Text>
           <Text style={styles.amount} numberOfLines={1}>
             {formatVnd(order?.totalAmount)}

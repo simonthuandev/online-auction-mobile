@@ -1,7 +1,7 @@
 # Working Agreements & Architecture Rules — Online Auction Mobile
 
 Repo: `online-auction-mobile`
-Tech stack: **Expo SDK 58 (Managed Workflow) + React Native 0.88 + TypeScript + React Navigation v7 (Native Stack & Bottom Tabs) + StyleSheet (`src/theme/`) + TanStack Query v5 + Redux Toolkit + Axios + Socket.IO Client + Expo Secure Store + Lucide Icons + `react-native-toast-message` + `expo-image` + React Hook Form + Zod**.
+Tech stack: **Expo SDK 58 (Managed Workflow) + React Native 0.88 + TypeScript + React Navigation v7 (Native Stack & Bottom Tabs) + StyleSheet (`src/theme/`) + TanStack Query v5 + Redux Toolkit + Axios + Socket.IO Client + Expo Secure Store + Lucide Icons + `react-native-toast-message` + `expo-image` + React Hook Form + Zod + `react-native-webview` + `expo-web-browser` + `expo-linking` + `expo-crypto` + `expo-image-picker`**.
 
 ---
 
@@ -27,7 +27,7 @@ src/
 ├── api/                  # client.ts (Axios cấu hình với single-flight refresh mutex), *.api.ts
 ├── components/           # Shared Defensive UI (ErrorBoundary, EmptyState, ErrorState, StatusBadge, Skeleton, AppImage, AppToast, OfflineBanner)
 ├── contracts/            # api.generated.ts (sinh tự động từ contracts/openapi/*.json)
-├── features/             # 6 domain: auth/, products/, auctions/, orders/, payments/, notifications/
+├── features/             # 7 domain: auth/, products/, auctions/, orders/, payments/, notifications/, seller/
 │   └── <domain>/         # components/, hooks/, mocks/, screens/
 ├── lib/                  # Helper lõi: money.ts (BigInt), time.ts (UTC), idempotency.ts (UUID), socket.ts, queryClient.ts
 ├── navigation/           # RootNavigator.tsx (AuthStack, MainTabs 5 tab, DetailScreens), linking.ts, types.ts
@@ -95,10 +95,11 @@ src/
 7. **Socket kết nối thẳng & Quyền Guest:**
    - Android Emulator: `http://10.0.2.2:8080` (REST), `http://10.0.2.2:3003/auctions` (Socket Auction), `http://10.0.2.2:3006/notifications` (Socket Notif).
    - iOS Simulator: `http://localhost:8080`, `http://localhost:3003/auctions`, `http://localhost:3006/notifications`.
-   - Thiết bị thật: Dùng IP mạng LAN của máy chạy backend (`http://192.168.x.x:PORT`).
+   - Thiết bị Android thật qua `adb reverse` (khuyên dùng cho Expo Go): forward đủ 5 port (`8080`, `3003`, `3006`, `8081`, `5173`) rồi dùng `http://localhost:...`.
+   - Thiết bị thật qua LAN Wi-Fi: Dùng IP mạng LAN của máy chạy backend (`http://192.168.x.x:PORT`).
    - `auctionSocket` cho phép kết nối guest read-only; **`notifSocket` bắt buộc có `accessToken`**, tuyệt đối không connect khi chưa đăng nhập.
 8. **Người dẫn đầu đấu giá:**
-   - Schema `Auction` không có trường `leadingBidderId`. FE xác định người dẫn đầu qua `bids[0]?.bidderId` từ `GET /api/auctions/{id}/bids` hoặc `newBidderId` từ event `auction:bid_updated`. Nếu trùng user hiện tại thì khóa nút bid.
+   - Schema `Auction` trả trực tiếp `leadingBidderId: string | null`. FE ưu tiên xác định người dẫn đầu theo thứ tự: `realtimeLeader` (từ event `auction:bid_updated` mang `newBidderId`) → `auction.leadingBidderId` → `bids[0]?.bidderId` từ `GET /api/auctions/{id}/bids`. Nếu trùng user hiện tại thì khóa nút bid và hiển thị nhãn đang dẫn đầu.
 
 ---
 
