@@ -93,26 +93,35 @@ export function useAuctionSocket({
   const subscribeToRoom = useCallback(
     (targetAuctionId: string) => {
       if (!auctionSocket.connected) {
-        void connectSockets().catch((err) => {
-          console.warn('[useAuctionSocket] Connect error:', err);
-        });
+        if (!auctionSocket.active) {
+          void connectSockets().catch((err) => {
+            console.warn('[useAuctionSocket] Connect error:', err);
+          });
+        }
         return;
       }
 
-      auctionSocket.emit(
-        'auction:subscribe',
-        { auctionId: targetAuctionId },
-        (ack?: AuctionSubscribeAck) => {
-          if (ack?.ok) {
-            setIsSubscribed(true);
-          } else {
-            setIsSubscribed(false);
-            if (ack?.code) {
-              console.warn('[useAuctionSocket] Subscribe rejected:', ack.code);
+      auctionSocket
+        .timeout(5000)
+        .emit(
+          'auction:subscribe',
+          { auctionId: targetAuctionId },
+          (err: Error | null, ack?: AuctionSubscribeAck) => {
+            if (err) {
+              setIsSubscribed(false);
+              console.warn('[useAuctionSocket] Subscribe ack timed out:', err.message);
+              return;
+            }
+            if (ack?.ok) {
+              setIsSubscribed(true);
+            } else {
+              setIsSubscribed(false);
+              if (ack?.code) {
+                console.warn('[useAuctionSocket] Subscribe rejected:', ack.code);
+              }
             }
           }
-        }
-      );
+        );
     },
     []
   );

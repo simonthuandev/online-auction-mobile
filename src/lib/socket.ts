@@ -3,7 +3,7 @@ import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { io, Socket } from 'socket.io-client';
 import type { QueryClient } from '@tanstack/react-query';
 import { tokenStorage } from '../storage/tokenStorage';
-import { onTokenRefreshed, onUnauthorized } from '../api/client';
+import { onTokenRefreshed, onUnauthorized, refreshAccessToken } from '../api/client';
 import { queryClient as defaultQueryClient } from './queryClient';
 import { store } from '../store';
 import { clearAuth } from '../store/authSlice';
@@ -46,7 +46,9 @@ export const notifSocket: Socket = io(SOCKET_NOTIF_URL, {
  * - /notifications strictly requires an accessToken (never connect as guest).
  */
 export async function connectSockets(): Promise<void> {
-  const token = await tokenStorage.getAccessToken();
+  const token = (await tokenStorage.getAccessToken()) ?? undefined;
+  const prevAuctionToken = (auctionSocket.auth as { token?: string } | undefined)?.token;
+  const prevNotifToken = (notifSocket.auth as { token?: string } | undefined)?.token;
 
   if (token) {
     auctionSocket.auth = { token };
@@ -56,13 +58,23 @@ export async function connectSockets(): Promise<void> {
     notifSocket.auth = {};
   }
 
-  if (!auctionSocket.connected) {
+  if (auctionSocket.connected) {
+    if (prevAuctionToken !== token) {
+      store.dispatch(setAuctionSocketStatus('connecting'));
+      auctionSocket.disconnect().connect();
+    }
+  } else {
     store.dispatch(setAuctionSocketStatus('connecting'));
     auctionSocket.connect();
   }
 
   if (token) {
-    if (!notifSocket.connected) {
+    if (notifSocket.connected) {
+      if (prevNotifToken !== token) {
+        store.dispatch(setNotifSocketStatus('connecting'));
+        notifSocket.disconnect().connect();
+      }
+    } else {
       store.dispatch(setNotifSocketStatus('connecting'));
       notifSocket.connect();
     }
@@ -100,14 +112,66 @@ export function setupSocketAutoReconnect(qc: QueryClient = defaultQueryClient): 
   let currentAppState: string = AppState.currentState || 'active';
   let wasOffline = false;
   let lastOfflineState: boolean | null = null;
+  let isRecoveringAuth = false;
+
+  const recoverSocketAuth = async (source: 'auction' | 'notif') => {
+    if (isRecoveringAuth) {
+      return;
+    }
+    isRecoveringAuth = true;
+
+    try {
+      const nextToken = await refreshAccessToken();
+      if (!nextToken && source === 'auction') {
+        auctionSocket.auth = {};
+        store.dispatch(setAuctionSocketStatus('connecting'));
+        if (!auctionSocket.connected) {
+          auctionSocket.connect();
+        }
+      }
+    } catch {
+      // Single-flight refresh failed -> fallback /auctions to guest read-only, keep /notifications off
+      notifSocket.auth = {};
+      store.dispatch(setNotifSocketStatus('disconnected'));
+      if (source === 'auction') {
+        auctionSocket.auth = {};
+        store.dispatch(setAuctionSocketStatus('connecting'));
+        if (!auctionSocket.connected) {
+          auctionSocket.connect();
+        }
+      }
+    } finally {
+      isRecoveringAuth = false;
+    }
+  };
 
   const handleAuctionConnect = () => store.dispatch(setAuctionSocketStatus('connected'));
-  const handleAuctionDisconnect = () => store.dispatch(setAuctionSocketStatus('disconnected'));
-  const handleAuctionError = () => store.dispatch(setAuctionSocketStatus('disconnected'));
+  const handleAuctionDisconnect = (reason: Socket.DisconnectReason) => {
+    store.dispatch(setAuctionSocketStatus('disconnected'));
+    if (reason === 'io server disconnect') {
+      void recoverSocketAuth('auction');
+    }
+  };
+  const handleAuctionError = (err: Error) => {
+    store.dispatch(setAuctionSocketStatus('disconnected'));
+    if (String(err?.message ?? '').toUpperCase().includes('UNAUTHORIZED')) {
+      void recoverSocketAuth('auction');
+    }
+  };
 
   const handleNotifConnect = () => store.dispatch(setNotifSocketStatus('connected'));
-  const handleNotifDisconnect = () => store.dispatch(setNotifSocketStatus('disconnected'));
-  const handleNotifError = () => store.dispatch(setNotifSocketStatus('disconnected'));
+  const handleNotifDisconnect = (reason: Socket.DisconnectReason) => {
+    store.dispatch(setNotifSocketStatus('disconnected'));
+    if (reason === 'io server disconnect') {
+      void recoverSocketAuth('notif');
+    }
+  };
+  const handleNotifError = (err: Error) => {
+    store.dispatch(setNotifSocketStatus('disconnected'));
+    if (String(err?.message ?? '').toUpperCase().includes('UNAUTHORIZED')) {
+      void recoverSocketAuth('notif');
+    }
+  };
 
   auctionSocket.on('connect', handleAuctionConnect);
   auctionSocket.on('disconnect', handleAuctionDisconnect);
@@ -154,9 +218,15 @@ export function setupSocketAutoReconnect(qc: QueryClient = defaultQueryClient): 
     notifSocket.auth = { token: newToken };
 
     if (auctionSocket.connected) {
+      store.dispatch(setAuctionSocketStatus('connecting'));
       auctionSocket.disconnect().connect();
+    } else {
+      store.dispatch(setAuctionSocketStatus('connecting'));
+      auctionSocket.connect();
     }
+
     if (notifSocket.connected) {
+      store.dispatch(setNotifSocketStatus('connecting'));
       notifSocket.disconnect().connect();
     } else {
       store.dispatch(setNotifSocketStatus('connecting'));

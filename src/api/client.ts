@@ -76,7 +76,7 @@ export const apiClient: AxiosInstance = axios.create({
 // Single-flight refresh token mutex
 let refreshPromise: Promise<string | null> | null = null;
 
-const refreshAccessToken = async (): Promise<string | null> => {
+export const refreshAccessToken = async (): Promise<string | null> => {
   if (refreshPromise) {
     return refreshPromise;
   }
