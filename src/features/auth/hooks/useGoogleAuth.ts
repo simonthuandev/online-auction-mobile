@@ -13,6 +13,7 @@ import {
   encodeMobileRelayState,
   extractOAuthCallbackParams,
   getGoogleWebCallbackUrl,
+  getMobileOAuthDebugInfo,
   isInactiveAccountError,
   mapAuthErrorMessage,
   resolveMobileOAuthReturnUrl,
@@ -47,7 +48,7 @@ export function useGoogleAuth(options?: UseGoogleAuthOptions) {
       const nonce = Crypto.randomUUID();
       const mobileReturnUrl = resolveMobileOAuthReturnUrl('auth/google/callback');
       if (__DEV__) {
-        console.log('[GoogleAuth] mobileReturnUrl:', mobileReturnUrl);
+        console.log('[GoogleAuth] mobileReturnUrl:', mobileReturnUrl, getMobileOAuthDebugInfo());
       }
       const state = encodeMobileRelayState(nonce, mobileReturnUrl);
       const webCallbackUrl = getGoogleWebCallbackUrl();
@@ -65,6 +66,12 @@ export function useGoogleAuth(options?: UseGoogleAuthOptions) {
       }
 
       const result = await WebBrowser.openAuthSessionAsync(url, mobileReturnUrl);
+      if (__DEV__) {
+        console.log('[GoogleAuth] browser result:', {
+          type: result.type,
+          hasUrl: 'url' in result && Boolean(result.url),
+        });
+      }
 
       if (result.type !== 'success' || !result.url) {
         return;
