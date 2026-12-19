@@ -91,23 +91,38 @@ function LoginScreenContent() {
         <View style={styles.headingGroup}>
           <Text style={styles.heading}>Chào mừng trở lại</Text>
           <Text style={styles.subheading}>
-            Nhập email và mật khẩu để tham gia đấu giá.
+            Đăng nhập để tham gia đấu giá và quản lý đơn hàng.
           </Text>
         </View>
 
         {apiError ? (
           <View style={styles.errorBanner}>
-            <AlertCircle size={16} color={colors.vermilion} strokeWidth={1.5} />
+            <AlertCircle size={16} color={colors.dangerStrong} strokeWidth={1.75} />
             <Text style={styles.errorBannerText}>{apiError}</Text>
           </View>
         ) : null}
+
+        <GoogleSignInButton
+          onPress={() => {
+            setApiError(null);
+            void signInWithGoogle();
+          }}
+          loading={isGoogleLoading}
+          disabled={loginMutation.isPending}
+        />
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>Hoặc đăng nhập bằng Email</Text>
+          <View style={styles.dividerLine} />
+        </View>
 
         <Controller
           control={control}
           name="email"
           render={({ field: { onChange, onBlur, value } }) => (
             <View style={styles.field}>
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>Địa chỉ Email</Text>
               <TextInput
                 value={value}
                 onChangeText={(text) => {
@@ -119,8 +134,8 @@ function LoginScreenContent() {
                   setEmailFocused(false);
                   onBlur();
                 }}
-                placeholder="nguyenvana@example.com"
-                placeholderTextColor={colors.muted}
+                placeholder="name@example.com"
+                placeholderTextColor={colors.subtle}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -176,24 +191,9 @@ function LoginScreenContent() {
           {loginMutation.isPending ? (
             <ActivityIndicator size="small" color={colors.white} />
           ) : (
-            <Text style={styles.submitButtonText}>Đăng nhập</Text>
+            <Text style={styles.submitButtonText}>Đăng nhập vào tài khoản</Text>
           )}
         </TouchableOpacity>
-
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>Hoặc</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        <GoogleSignInButton
-          onPress={() => {
-            setApiError(null);
-            void signInWithGoogle();
-          }}
-          loading={isGoogleLoading}
-          disabled={loginMutation.isPending}
-        />
       </View>
     </AuthShell>
   );
@@ -216,72 +216,70 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 18,
+    fontSize: 22,
     letterSpacing: -0.3,
     color: colors.ink,
   },
   subheading: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     color: colors.muted,
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
     borderWidth: layout.borderWidth,
-    borderColor: 'rgba(217, 56, 30, 0.25)',
+    borderColor: colors.dangerBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
   },
   errorBannerText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.vermilion,
+    fontSize: 14,
+    lineHeight: 19,
+    color: colors.dangerStrong,
   },
   field: {
     gap: 6,
   },
   label: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 12,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: colors.muted,
+    fontSize: 14,
+    color: colors.ink,
   },
   input: {
-    height: 48,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.canvas,
+    height: 50,
+    paddingHorizontal: spacing.md + 2,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     fontFamily: fontFamily.sansRegular,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
   },
   inputFocused: {
     backgroundColor: colors.surface,
-    borderColor: colors.ink,
+    borderColor: colors.primary,
   },
   inputError: {
-    borderColor: colors.vermilion,
+    borderColor: colors.dangerStrong,
   },
   errorText: {
-    fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
-    color: colors.vermilion,
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 13,
+    color: colors.dangerStrong,
   },
   submitButton: {
-    height: 48,
+    height: 50,
     marginTop: spacing.xs,
-    borderRadius: radius.md,
-    backgroundColor: colors.vermilion,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -289,8 +287,8 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   submitButtonText: {
-    fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
+    fontFamily: fontFamily.sansBold,
+    fontSize: 15,
     color: colors.white,
   },
   dividerRow: {
@@ -305,7 +303,7 @@ const styles = StyleSheet.create({
   },
   dividerText: {
     fontFamily: fontFamily.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
   },
 });

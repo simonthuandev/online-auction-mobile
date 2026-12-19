@@ -3,6 +3,7 @@ import type { components, operations } from '../contracts/api.generated';
 
 export type AuthUser = components['schemas']['User'];
 export type AuthTokens = components['schemas']['Tokens'];
+export type PublicUserProfile = components['schemas']['PublicUserProfile'];
 
 export type LoginPayload = NonNullable<
   operations['auth_post__api_auth_login']['requestBody']
@@ -82,6 +83,13 @@ export async function loginWithGoogle(payload: GoogleLoginPayload): Promise<Auth
   }
 
   const response = await apiClient.post<AuthTokens>('/api/auth/google', cleanBody);
+  return response.data;
+}
+
+export async function getPublicUserProfile(id: string): Promise<PublicUserProfile> {
+  const response = await apiClient.get<PublicUserProfile>(
+    `/api/users/${encodeURIComponent(id)}/public`
+  );
   return response.data;
 }
 

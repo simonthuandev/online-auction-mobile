@@ -356,8 +356,8 @@ function ProfileScreenContent() {
             onRefresh={() => {
               void meQuery.refetch();
             }}
-            tintColor={colors.vermilion}
-            colors={[colors.vermilion]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -376,7 +376,7 @@ function ProfileScreenContent() {
                 key={previewAvatarUri ?? 'no-avatar'}
                 uri={previewAvatarUri}
                 style={styles.avatar}
-                placeholderIconSize={24}
+                placeholderIconSize={26}
               />
               {isUploadingAvatar ? (
                 <View style={styles.avatarUploadingOverlay}>
@@ -384,7 +384,7 @@ function ProfileScreenContent() {
                 </View>
               ) : (
                 <View style={styles.avatarCameraBadge}>
-                  <Camera size={12} color={colors.white} strokeWidth={1.5} />
+                  <Camera size={14} color={colors.white} strokeWidth={1.75} />
                 </View>
               )}
             </TouchableOpacity>
@@ -400,6 +400,36 @@ function ProfileScreenContent() {
           </View>
         </View>
 
+        {/* Fixed System Info Card */}
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Thông tin hệ thống cố định</Text>
+            <View style={styles.readOnlyPill}>
+              <Lock size={11} color={colors.muted} strokeWidth={1.5} />
+              <Text style={styles.readOnlyPillText}>Chỉ đọc</Text>
+            </View>
+          </View>
+
+          <View style={styles.systemTile}>
+            <Text style={styles.systemTileLabel}>Mã người dùng (UUID)</Text>
+            <Text style={styles.systemUuidValue} selectable>
+              {profileUser?.id ?? 'Chưa cập nhật'}
+            </Text>
+          </View>
+
+          <View style={styles.systemTile}>
+            <Text style={styles.systemTileLabel}>Địa chỉ Email</Text>
+            <Text style={styles.systemTileValue} selectable numberOfLines={1}>
+              {profileUser?.email ?? 'Chưa cập nhật'}
+            </Text>
+          </View>
+
+          <View style={styles.systemTileRow}>
+            <Text style={styles.systemTileLabel}>Vai trò tài khoản</Text>
+            <StatusBadge domain="role" value={profileUser?.role} />
+          </View>
+        </View>
+
         {/* Seller Overview Entry Card (SELLER role only) */}
         {profileUser?.role === 'SELLER' ? (
           <TouchableOpacity
@@ -410,7 +440,7 @@ function ProfileScreenContent() {
             accessibilityLabel="Kênh người bán"
           >
             <View style={styles.sellerEntryIconWrap}>
-              <Store size={20} color={colors.vermilion} strokeWidth={1.5} />
+              <Store size={20} color={colors.primary} strokeWidth={1.75} />
             </View>
             <View style={styles.sellerEntryMeta}>
               <Text style={styles.sellerEntryTitle}>Kênh người bán</Text>
@@ -424,18 +454,18 @@ function ProfileScreenContent() {
 
         {/* Edit Profile Form Card */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Thông tin cá nhân</Text>
+          <Text style={styles.sectionTitle}>Thông tin hồ sơ hiển thị</Text>
 
           {apiError ? (
             <View style={styles.errorBanner}>
-              <AlertCircle size={16} color={colors.vermilion} strokeWidth={1.5} />
+              <AlertCircle size={16} color={colors.dangerStrong} strokeWidth={1.75} />
               <Text style={styles.errorBannerText}>{apiError}</Text>
             </View>
           ) : null}
 
           {savedNotice ? (
             <View style={styles.successBanner}>
-              <CheckCircle2 size={16} color={colors.emerald} strokeWidth={1.5} />
+              <CheckCircle2 size={16} color={colors.emeraldStrong} strokeWidth={1.75} />
               <Text style={styles.successBannerText}>Đã lưu thay đổi hồ sơ.</Text>
             </View>
           ) : null}
@@ -460,7 +490,7 @@ function ProfileScreenContent() {
                     onBlur();
                   }}
                   placeholder="Nhập họ và tên"
-                  placeholderTextColor={colors.muted}
+                  placeholderTextColor={colors.subtle}
                   autoCapitalize="words"
                   style={[
                     styles.input,
@@ -474,23 +504,6 @@ function ProfileScreenContent() {
               </View>
             )}
           />
-
-          {/* Email (Read-only per OpenAPI contract) */}
-          <View style={styles.field}>
-            <View style={styles.readOnlyLabelRow}>
-              <Text style={styles.label}>Email</Text>
-              <View style={styles.readOnlyPill}>
-                <Lock size={11} color={colors.muted} strokeWidth={1.5} />
-                <Text style={styles.readOnlyPillText}>Chỉ đọc</Text>
-              </View>
-            </View>
-            <TextInput
-              value={profileUser?.email ?? ''}
-              editable={false}
-              selectTextOnFocus={false}
-              style={[styles.input, styles.inputReadOnly]}
-            />
-          </View>
 
           {/* Avatar Upload & Manual URL Fallback */}
           <Controller
@@ -513,7 +526,7 @@ function ProfileScreenContent() {
                     activeOpacity={0.85}
                     accessibilityRole="button"
                   >
-                    <ImagePlus size={16} color={colors.ink} strokeWidth={1.5} />
+                    <ImagePlus size={16} color={colors.primary} strokeWidth={1.75} />
                     <Text style={styles.avatarPickerBtnText}>Chọn từ thư viện</Text>
                   </TouchableOpacity>
 
@@ -529,14 +542,14 @@ function ProfileScreenContent() {
                     activeOpacity={0.85}
                     accessibilityRole="button"
                   >
-                    <Camera size={16} color={colors.ink} strokeWidth={1.5} />
+                    <Camera size={16} color={colors.primary} strokeWidth={1.75} />
                     <Text style={styles.avatarPickerBtnText}>Chụp ảnh</Text>
                   </TouchableOpacity>
                 </View>
 
                 {isUploadingAvatar ? (
                   <View style={styles.uploadStatusRow}>
-                    <ActivityIndicator size="small" color={colors.vermilion} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                     <Text style={styles.uploadStatusText}>
                       Đang tải ảnh lên Cloudinary...
                     </Text>
@@ -564,7 +577,7 @@ function ProfileScreenContent() {
                     }}
                     editable={!isUploadingAvatar}
                     placeholder="https://example.com/avatar.jpg"
-                    placeholderTextColor={colors.muted}
+                    placeholderTextColor={colors.subtle}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="url"
@@ -597,28 +610,53 @@ function ProfileScreenContent() {
             )}
           />
 
-          <TouchableOpacity
-            style={[styles.saveButton, canSave ? styles.saveButtonActive : styles.saveButtonDisabled]}
-            disabled={!canSave}
-            onPress={() => {
-              void handleSubmit(onSubmit)();
-            }}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            {updateProfileMutation.isPending ? (
-              <ActivityIndicator size="small" color={colors.white} />
-            ) : (
-              <Text
-                style={[
-                  styles.saveButtonText,
-                  canSave ? styles.saveButtonTextActive : styles.saveButtonTextDisabled,
-                ]}
+          <View style={styles.formActionRow}>
+            {hasChanges ? (
+              <TouchableOpacity
+                style={styles.cancelChangesButton}
+                disabled={updateProfileMutation.isPending || isUploadingAvatar}
+                onPress={() => {
+                  setApiError(null);
+                  setSavedNotice(false);
+                  reset({
+                    name: profileUser?.name ?? '',
+                    avatarUrl: profileUser?.avatarUrl ?? '',
+                  });
+                }}
+                activeOpacity={0.85}
+                accessibilityRole="button"
               >
-                Lưu thay đổi
-              </Text>
-            )}
-          </TouchableOpacity>
+                <Text style={styles.cancelChangesText}>Hủy thay đổi</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <TouchableOpacity
+              style={[
+                styles.saveButton,
+                hasChanges && styles.saveButtonFlex,
+                canSave ? styles.saveButtonActive : styles.saveButtonDisabled,
+              ]}
+              disabled={!canSave}
+              onPress={() => {
+                void handleSubmit(onSubmit)();
+              }}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              {updateProfileMutation.isPending ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Text
+                  style={[
+                    styles.saveButtonText,
+                    canSave ? styles.saveButtonTextActive : styles.saveButtonTextDisabled,
+                  ]}
+                >
+                  Lưu thay đổi
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Logout Card */}
@@ -630,10 +668,10 @@ function ProfileScreenContent() {
           accessibilityRole="button"
         >
           {logoutMutation.isPending ? (
-            <ActivityIndicator size="small" color={colors.vermilion} />
+            <ActivityIndicator size="small" color={colors.dangerStrong} />
           ) : (
             <>
-              <LogOut size={16} color={colors.vermilion} strokeWidth={1.5} />
+              <LogOut size={17} color={colors.dangerStrong} strokeWidth={1.75} />
               <Text style={styles.logoutButtonText}>Đăng xuất</Text>
             </>
           )}
@@ -674,9 +712,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.md + 2,
   },
   headerRow: {
     flexDirection: 'row',
@@ -689,16 +727,16 @@ const styles = StyleSheet.create({
   },
   avatarTouch: {
     position: 'relative',
-    width: 64,
-    height: 64,
+    width: 88,
+    height: 88,
   },
   avatar: {
-    width: 64,
-    height: 64,
+    width: 88,
+    height: 88,
     borderRadius: radius.full,
-    borderWidth: layout.borderWidth,
-    borderColor: colors.hairline,
-    backgroundColor: colors.stone,
+    borderWidth: 2,
+    borderColor: colors.primaryContainer,
+    backgroundColor: colors.surfaceLow,
   },
   avatarUploadingOverlay: {
     position: 'absolute',
@@ -707,7 +745,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(20, 20, 19, 0.55)',
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -715,11 +753,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: -2,
     bottom: -2,
-    width: 24,
-    height: 24,
+    width: 30,
+    height: 30,
     borderRadius: radius.full,
-    backgroundColor: colors.ink,
-    borderWidth: 2,
+    backgroundColor: colors.primary,
+    borderWidth: 2.5,
     borderColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -730,32 +768,74 @@ const styles = StyleSheet.create({
   },
   displayName: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 16,
+    fontSize: 19,
     color: colors.ink,
   },
   displayEmail: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
   },
   roleBadge: {
     marginTop: 2,
   },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  systemTile: {
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    gap: 4,
+  },
+  systemTileRow: {
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  systemTileLabel: {
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  systemTileValue: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  systemUuidValue: {
+    fontFamily: fontFamily.monoMedium,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.ink,
+  },
   sellerEntryCard: {
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
   sellerEntryIconWrap: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.primaryContainer,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -766,35 +846,35 @@ const styles = StyleSheet.create({
   },
   sellerEntryTitle: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
   },
   sellerEntrySubtitle: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
   },
   sectionTitle: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.ink,
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
     borderWidth: layout.borderWidth,
-    borderColor: 'rgba(217, 56, 30, 0.25)',
+    borderColor: colors.dangerBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
   },
   errorBannerText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
-    fontSize: 13,
-    color: colors.vermilion,
+    fontSize: 14,
+    color: colors.dangerStrong,
   },
   successBanner: {
     flexDirection: 'row',
@@ -802,70 +882,65 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.emeraldSoft,
     borderWidth: layout.borderWidth,
-    borderColor: 'rgba(21, 128, 61, 0.25)',
+    borderColor: colors.emeraldBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
   },
   successBannerText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
-    fontSize: 13,
-    color: colors.emerald,
+    fontSize: 14,
+    color: colors.emeraldStrong,
   },
   field: {
     gap: 6,
   },
   label: {
-    fontFamily: fontFamily.sansMedium,
-    fontSize: 13,
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 14,
     color: colors.ink,
-  },
-  readOnlyLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   readOnlyPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-    backgroundColor: colors.stone,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceLow,
   },
   readOnlyPillText: {
     fontFamily: fontFamily.sansMedium,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   input: {
-    minHeight: 46,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
+    minHeight: 50,
+    paddingHorizontal: spacing.md + 2,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     borderRadius: radius.md,
     fontFamily: fontFamily.sansRegular,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 46,
-    paddingLeft: spacing.md,
-    backgroundColor: colors.surface,
+    minHeight: 50,
+    paddingLeft: spacing.md + 2,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     borderRadius: radius.md,
   },
   inputInner: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     fontFamily: fontFamily.sansRegular,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
   },
   clearButton: {
@@ -883,7 +958,7 @@ const styles = StyleSheet.create({
     minHeight: layout.minTouchTarget,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     flexDirection: 'row',
@@ -906,58 +981,79 @@ const styles = StyleSheet.create({
   },
   uploadStatusText: {
     fontFamily: fontFamily.sansMedium,
-    fontSize: 12,
-    color: colors.vermilion,
+    fontSize: 13,
+    color: colors.primary,
   },
   inputFocused: {
-    borderColor: colors.ink,
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
   },
   inputError: {
-    borderColor: colors.vermilion,
-  },
-  inputReadOnly: {
-    backgroundColor: colors.stone,
-    color: colors.muted,
+    borderColor: colors.dangerStrong,
   },
   helperText: {
     fontFamily: fontFamily.sansRegular,
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
     color: colors.muted,
   },
   errorText: {
-    fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
-    color: colors.vermilion,
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 13,
+    color: colors.dangerStrong,
+  },
+  formActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  cancelChangesButton: {
+    minHeight: 50,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.outline,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelChangesText: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 14,
+    color: colors.ink,
   },
   saveButton: {
-    minHeight: 48,
+    flex: 1,
+    minHeight: 50,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  saveButtonFlex: {
+    flex: 1,
+  },
   saveButtonActive: {
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
   },
   saveButtonDisabled: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceContainer,
   },
   saveButtonText: {
-    fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
+    fontFamily: fontFamily.sansBold,
+    fontSize: 15,
   },
   saveButtonTextActive: {
     color: colors.white,
   },
   saveButtonTextDisabled: {
-    color: colors.muted,
+    color: colors.subtle,
   },
   logoutButton: {
-    minHeight: 48,
-    backgroundColor: colors.surface,
+    minHeight: 50,
+    backgroundColor: colors.dangerSoft,
     borderWidth: layout.borderWidth,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderColor: colors.dangerBorder,
+    borderRadius: radius.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -967,8 +1063,8 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   logoutButtonText: {
-    fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
-    color: colors.vermilion,
+    fontFamily: fontFamily.sansBold,
+    fontSize: 15,
+    color: colors.dangerStrong,
   },
 });
