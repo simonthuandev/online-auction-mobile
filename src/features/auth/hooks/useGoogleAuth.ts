@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { getGoogleAuthUrl, loginWithGoogle } from '../../../api/auth.api';
 import { AppApiError } from '../../../api/client';
@@ -16,6 +15,7 @@ import {
   getGoogleWebCallbackUrl,
   isInactiveAccountError,
   mapAuthErrorMessage,
+  resolveMobileOAuthReturnUrl,
 } from '../utils/googleAuthHelper';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -45,7 +45,10 @@ export function useGoogleAuth(options?: UseGoogleAuthOptions) {
 
     try {
       const nonce = Crypto.randomUUID();
-      const mobileReturnUrl = Linking.createURL('auth/google/callback');
+      const mobileReturnUrl = resolveMobileOAuthReturnUrl('auth/google/callback');
+      if (__DEV__) {
+        console.log('[GoogleAuth] mobileReturnUrl:', mobileReturnUrl);
+      }
       const state = encodeMobileRelayState(nonce, mobileReturnUrl);
       const webCallbackUrl = getGoogleWebCallbackUrl();
 

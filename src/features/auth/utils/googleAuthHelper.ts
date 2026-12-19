@@ -1,3 +1,6 @@
+import { getExpoGoProjectConfig, isRunningInExpoGo } from 'expo';
+import * as Linking from 'expo-linking';
+import { NativeModules } from 'react-native';
 import { AppApiError, normalizeApiError } from '../../../api/client';
 
 const BASE64URL_ALPHABET =
@@ -149,6 +152,56 @@ export function decodeMobileRelayState(
 export function getGoogleWebCallbackUrl(): string {
   const configured = process.env.EXPO_PUBLIC_GOOGLE_WEB_CALLBACK_URL?.trim();
   return configured || DEFAULT_GOOGLE_WEB_CALLBACK_URL;
+}
+
+/**
+ * Resolves the deep-link callback URL for Google OAuth.
+ * Ensures Expo Go always uses `exp://` / `exps://` pointing to the active Metro host
+ * even if `Linking.createURL()` falls back to the standalone `auctionapp://` scheme.
+ */
+export function resolveMobileOAuthReturnUrl(path = 'auth/google/callback'): string {
+  const configured = process.env.EXPO_PUBLIC_MOBILE_OAUTH_RETURN_URL?.trim();
+  if (configured && /^(exp|exps|auctionapp):\/\//i.test(configured)) {
+    return configured;
+  }
+
+  const normalizedPath = path.replace(/^\/+/, '');
+  const defaultUrl = Linking.createURL(normalizedPath);
+
+  if (/^exps?:\/\//i.test(defaultUrl)) {
+    return defaultUrl;
+  }
+
+  if (isRunningInExpoGo()) {
+    const projectConfig = getExpoGoProjectConfig();
+    const debuggerHost = projectConfig?.debuggerHost?.trim();
+
+    let scheme: 'exp' | 'exps' = 'exp';
+    let host = debuggerHost || '';
+
+    const scriptUrl = (NativeModules as { SourceCode?: { scriptURL?: string } })?.SourceCode
+      ?.scriptURL;
+    if (typeof scriptUrl === 'string' && /^https?:\/\//i.test(scriptUrl)) {
+      try {
+        const parsed = new URL(scriptUrl);
+        if (parsed.protocol === 'https:') {
+          scheme = 'exps';
+        }
+        if (!host && parsed.host) {
+          host = parsed.host;
+        }
+      } catch {
+        // Ignore malformed scriptURL
+      }
+    }
+
+    const cleanHost = (host || 'localhost:8081')
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/+$/, '');
+    return `${scheme}://${cleanHost}/--/${normalizedPath}`;
+  }
+
+  return defaultUrl;
 }
 
 function safeDecodeQueryComponent(raw: string): string {
