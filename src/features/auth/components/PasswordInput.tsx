@@ -41,7 +41,7 @@ export function PasswordInput({
           secureTextEntry={!visible}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.subtle}
           style={styles.input}
           onFocus={(e) => {
             setFocused(true);
@@ -77,33 +77,31 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 12,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: colors.muted,
+    fontSize: 14,
+    color: colors.ink,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 48,
-    backgroundColor: colors.canvas,
+    height: 50,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
-    paddingLeft: spacing.md,
+    borderRadius: radius.lg,
+    paddingLeft: spacing.md + 2,
   },
   inputRowFocused: {
     backgroundColor: colors.surface,
-    borderColor: colors.ink,
+    borderColor: colors.primary,
   },
   inputRowError: {
-    borderColor: colors.vermilion,
+    borderColor: colors.dangerStrong,
   },
   input: {
     flex: 1,
     height: '100%',
     fontFamily: fontFamily.sansRegular,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
   },
   eyeButton: {
@@ -113,9 +111,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   errorText: {
-    fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
-    color: colors.vermilion,
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 13,
+    color: colors.dangerStrong,
   },
 });
 

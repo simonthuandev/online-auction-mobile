@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getMe,
+  getPublicUserProfile,
   login,
   logout,
   register,
@@ -9,6 +10,7 @@ import {
   type AuthTokens,
   type AuthUser,
   type LoginPayload,
+  type PublicUserProfile,
   type RegisterPayload,
   type UpdateProfilePayload,
 } from '../../../api/auth.api';
@@ -22,7 +24,19 @@ import { clearAuth, setAuth, setUser } from '../../../store/authSlice';
 export const authKeys = {
   all: ['auth'] as const,
   me: () => [...authKeys.all, 'me'] as const,
+  publicUser: (id: string) => [...authKeys.all, 'publicUser', id] as const,
 };
+
+export function usePublicUserQuery(userId: string | null | undefined) {
+  const cleanId = userId?.trim() ?? '';
+  return useQuery<PublicUserProfile, AppApiError>({
+    queryKey: authKeys.publicUser(cleanId),
+    queryFn: () => getPublicUserProfile(cleanId),
+    enabled: Boolean(cleanId),
+    staleTime: 60_000,
+    retry: 1,
+  });
+}
 
 export async function clearLocalAuthSession(qc: QueryClient): Promise<void> {
   await tokenStorage.clearTokens();

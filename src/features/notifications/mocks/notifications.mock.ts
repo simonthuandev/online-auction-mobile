@@ -10,7 +10,7 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     userId: '22222222-2222-4222-8222-222222222201',
     title: 'Bạn đã thắng phiên đấu giá',
     message:
-      'Chúc mừng! Bạn thắng Rolex Submariner Date 16610 với giá 15.500.000 ₫. Vui lòng tạo yêu cầu thanh toán COD.',
+      'Chúc mừng! Bạn thắng Rolex Submariner Date 16610 với giá 15.500.000 ₫. Vui lòng vào mục Đơn hàng để hoàn tất thanh toán.',
     type: 'AUCTION_WON',
     isRead: false,
     metadata: {
@@ -48,7 +48,7 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     id: '11111111-1111-4111-8111-111111111104',
     userId: '22222222-2222-4222-8222-222222222201',
     title: 'Thanh toán đơn hàng thành công',
-    message: 'Đơn hàng #ORD-97105 đã được xác nhận thanh toán COD thành công.',
+    message: 'Đơn hàng #ORD-97105 đã được xác nhận thanh toán thành công.',
     type: 'PAYMENT_SUCCESS',
     isRead: true,
     metadata: {

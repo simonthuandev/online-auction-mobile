@@ -1,3 +1,7 @@
+import { getExpoGoProjectConfig, isRunningInExpoGo } from 'expo';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
+import { NativeModules } from 'react-native';
 import { AppApiError, normalizeApiError } from '../../../api/client';
 
 const BASE64URL_ALPHABET =
@@ -149,6 +153,115 @@ export function decodeMobileRelayState(
 export function getGoogleWebCallbackUrl(): string {
   const configured = process.env.EXPO_PUBLIC_GOOGLE_WEB_CALLBACK_URL?.trim();
   return configured || DEFAULT_GOOGLE_WEB_CALLBACK_URL;
+}
+
+function normalizeExpoBaseToReturnUrl(baseUrl: string, normalizedPath: string): string | null {
+  const trimmed = baseUrl.trim();
+  if (!/^exps?:\/\//i.test(trimmed)) return null;
+  const withoutQueryOrHash = trimmed.split(/[?#]/)[0];
+  const base = withoutQueryOrHash.replace(/\/--(?:\/.*)?$/, '').replace(/\/+$/, '');
+  if (!/^exps?:\/\/[^/]+/i.test(base)) return null;
+  return `${base}/--/${normalizedPath}`;
+}
+
+export function getMobileOAuthDebugInfo() {
+  const constantsRecord = Constants as unknown as {
+    linkingUri?: unknown;
+    experienceUrl?: unknown;
+    executionEnvironment?: unknown;
+    expoConfig?: { hostUri?: unknown } | null;
+    expoGoConfig?: { debuggerHost?: unknown } | null;
+  };
+  return {
+    isExpoGo: isRunningInExpoGo(),
+    executionEnvironment: constantsRecord.executionEnvironment,
+    linkingUri: constantsRecord.linkingUri,
+    experienceUrl: constantsRecord.experienceUrl,
+    hostUri: constantsRecord.expoConfig?.hostUri,
+    debuggerHost:
+      constantsRecord.expoGoConfig?.debuggerHost ?? getExpoGoProjectConfig()?.debuggerHost,
+    scriptURL: (NativeModules as { SourceCode?: { scriptURL?: string } })?.SourceCode?.scriptURL,
+  };
+}
+
+/**
+ * Resolves the deep-link callback URL for Google OAuth.
+ * Ensures Expo Go always uses the active experience `exp://` / `exps://` host (e.g. 127.0.0.1:8081)
+ * even if `Linking.createURL()` falls back to the standalone `auctionapp://` scheme.
+ */
+export function resolveMobileOAuthReturnUrl(path = 'auth/google/callback'): string {
+  const configured = process.env.EXPO_PUBLIC_MOBILE_OAUTH_RETURN_URL?.trim();
+  if (configured && /^(exp|exps|auctionapp):\/\//i.test(configured)) {
+    return configured;
+  }
+
+  const normalizedPath = path.replace(/^\/+/, '');
+  const defaultUrl = Linking.createURL(normalizedPath);
+
+  if (/^exps?:\/\//i.test(defaultUrl)) {
+    return defaultUrl;
+  }
+
+  if (isRunningInExpoGo()) {
+    const constantsRecord = Constants as unknown as {
+      linkingUri?: unknown;
+      experienceUrl?: unknown;
+      expoConfig?: { hostUri?: unknown } | null;
+      expoGoConfig?: { debuggerHost?: unknown } | null;
+    };
+
+    if (typeof constantsRecord.linkingUri === 'string') {
+      const fromLinkingUri = normalizeExpoBaseToReturnUrl(
+        constantsRecord.linkingUri,
+        normalizedPath
+      );
+      if (fromLinkingUri) return fromLinkingUri;
+    }
+
+    if (typeof constantsRecord.experienceUrl === 'string') {
+      const fromExperienceUrl = normalizeExpoBaseToReturnUrl(
+        constantsRecord.experienceUrl,
+        normalizedPath
+      );
+      if (fromExperienceUrl) return fromExperienceUrl;
+    }
+
+    let scheme: 'exp' | 'exps' = 'exp';
+    const scriptUrl = (NativeModules as { SourceCode?: { scriptURL?: string } })?.SourceCode
+      ?.scriptURL;
+    let scriptHost = '';
+    if (typeof scriptUrl === 'string' && /^https?:\/\//i.test(scriptUrl)) {
+      try {
+        const parsed = new URL(scriptUrl);
+        if (parsed.protocol === 'https:') {
+          scheme = 'exps';
+        }
+        if (parsed.host) {
+          scriptHost = /^localhost(?::|$)/i.test(parsed.host)
+            ? parsed.host.replace(/^localhost/i, '127.0.0.1')
+            : parsed.host;
+        }
+      } catch {
+        // Ignore malformed scriptURL
+      }
+    }
+
+    const hostUri =
+      typeof constantsRecord.expoConfig?.hostUri === 'string'
+        ? constantsRecord.expoConfig.hostUri.trim()
+        : '';
+    const goDebuggerHost =
+      typeof constantsRecord.expoGoConfig?.debuggerHost === 'string'
+        ? constantsRecord.expoGoConfig.debuggerHost.trim()
+        : '';
+    const legacyDebuggerHost = getExpoGoProjectConfig()?.debuggerHost?.trim() || '';
+
+    const host = hostUri || goDebuggerHost || legacyDebuggerHost || scriptHost || '127.0.0.1:8081';
+    const cleanHost = host.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    return `${scheme}://${cleanHost}/--/${normalizedPath}`;
+  }
+
+  return defaultUrl;
 }
 
 function safeDecodeQueryComponent(raw: string): string {

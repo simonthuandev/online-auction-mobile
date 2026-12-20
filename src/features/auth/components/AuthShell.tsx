@@ -61,12 +61,15 @@ export function AuthShell({
                 <View style={styles.brandDot} />
               </View>
               <View style={styles.heroIconBadge}>
-                <Gavel size={16} color={colors.white} strokeWidth={1.5} />
+                <Gavel size={18} color={colors.white} strokeWidth={1.75} />
               </View>
             </View>
 
+            <Text style={styles.heroTitle}>
+              Đấu giá minh bạch theo thời gian thực.
+            </Text>
             <Text style={styles.heroSubtitle}>
-              Đấu giá trực tuyến minh bạch theo thời gian thực.
+              Theo dõi phiên đấu giá, đặt giá trực tiếp và quản lý đơn hàng gọn nhẹ.
             </Text>
           </View>
 
@@ -169,27 +172,42 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     color: colors.white,
   },
+  card: {
+    backgroundColor: colors.surface,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+  },
   brandDot: {
     width: 8,
     height: 8,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     marginLeft: spacing.xs,
     marginTop: 4,
   },
   heroIconBadge: {
-    width: 34,
-    height: 34,
+    width: 38,
+    height: 38,
     borderRadius: radius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  heroTitle: {
+    fontFamily: fontFamily.sansBold,
+    fontSize: 20,
+    lineHeight: 27,
+    letterSpacing: -0.3,
+    color: colors.white,
+    marginTop: spacing.xs,
   },
   heroSubtitle: {
     fontFamily: fontFamily.sansRegular,
     fontSize: 14,
     lineHeight: 20,
-    color: 'rgba(239, 236, 230, 0.85)',
+    color: 'rgba(226, 232, 240, 0.85)',
   },
   main: {
     flex: 1,
@@ -197,16 +215,9 @@ const styles = StyleSheet.create({
     marginTop: -spacing.xl,
     paddingBottom: spacing.xxxl,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderWidth: layout.borderWidth,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
-    padding: spacing.xl,
-  },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     padding: spacing.xs,
     borderRadius: radius.md,
     marginBottom: spacing.xl,
@@ -215,7 +226,7 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     minHeight: layout.minTouchTarget,
-    borderRadius: radius.sm,
+    borderRadius: radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: layout.borderWidth,
@@ -227,12 +238,12 @@ const styles = StyleSheet.create({
   },
   tabButtonText: {
     fontFamily: fontFamily.sansMedium,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
   },
   tabButtonTextActive: {
-    fontFamily: fontFamily.sansSemiBold,
-    color: colors.ink,
+    fontFamily: fontFamily.sansBold,
+    color: colors.primary,
   },
   guestButton: {
     marginTop: spacing.lg,
@@ -242,9 +253,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   guestButtonText: {
-    fontFamily: fontFamily.sansMedium,
+    fontFamily: fontFamily.sansSemiBold,
     fontSize: 14,
-    color: colors.muted,
+    color: colors.primary,
     textDecorationLine: 'underline',
   },
 });

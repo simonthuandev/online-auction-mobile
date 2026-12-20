@@ -8,7 +8,7 @@ export type AuthStackParamList = {
 };
 
 export type MainTabsParamList = {
-  Explore: undefined;
+  Explore: { sellerId?: string; sellerName?: string } | undefined;
   Auctions: undefined;
   Orders: undefined;
   Notifications: undefined;

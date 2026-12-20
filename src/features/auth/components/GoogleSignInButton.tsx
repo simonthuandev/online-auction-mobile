@@ -57,7 +57,7 @@ export function GoogleSignInButton({
       accessibilityLabel={label}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={colors.ink} />
+        <ActivityIndicator size="small" color={colors.primary} />
       ) : (
         <View style={styles.content}>
           <GoogleLogoIcon />
@@ -70,11 +70,11 @@ export function GoogleSignInButton({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
-    backgroundColor: colors.surface,
+    minHeight: 50,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
@@ -86,11 +86,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
   label: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
   },
 });

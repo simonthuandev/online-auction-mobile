@@ -65,7 +65,6 @@ export default function OrderListScreen() {
     isLoading,
     isError,
     error,
-    isRefetching,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -74,14 +73,17 @@ export default function OrderListScreen() {
 
   // Also fetch ALL page 1 lightly for accurate pending-payment summary across filter tabs
   const summaryQuery = useOrdersInfiniteQuery('ALL', isAuthenticated);
+  const { refetch: refetchSummary } = summaryQuery;
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      if (isAuthenticated) {
-        void refetch();
-        void summaryQuery.refetch();
+      if (!isAuthenticated) return;
+      void refetch();
+      if (statusFilter !== 'ALL') {
+        void refetchSummary();
       }
-    }, [isAuthenticated, refetch, summaryQuery])
+    }, [isAuthenticated, refetch, refetchSummary, statusFilter])
   );
 
   const pendingSummary = useMemo(
@@ -91,8 +93,15 @@ export default function OrderListScreen() {
 
   const handleRefresh = useCallback(() => {
     if (!isAuthenticated) return;
-    void Promise.all([refetch(), summaryQuery.refetch()]);
-  }, [isAuthenticated, refetch, summaryQuery]);
+    setIsManualRefreshing(true);
+    const task =
+      statusFilter === 'ALL'
+        ? refetch()
+        : Promise.all([refetch(), refetchSummary()]);
+    void task.finally(() => {
+      setIsManualRefreshing(false);
+    });
+  }, [isAuthenticated, refetch, refetchSummary, statusFilter]);
 
   const handleEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -128,7 +137,7 @@ export default function OrderListScreen() {
           {formatVnd(pendingSummary.total)}
         </Text>
         <Text style={styles.summaryCaption}>
-          {pendingSummary.count} đơn mua đang chờ thanh toán · COD
+          {pendingSummary.count} đơn mua đang chờ thanh toán · COD / VNPay
         </Text>
       </View>
 
@@ -177,7 +186,7 @@ export default function OrderListScreen() {
         <EmptyState
           icon={<Receipt size={24} color={colors.muted} strokeWidth={1.5} />}
           title="Đăng nhập để xem đơn hàng"
-          description="Theo dõi các đơn hàng bạn đã thắng đấu giá hoặc bán thành công và tạo yêu cầu thanh toán COD."
+          description="Theo dõi các đơn hàng bạn đã thắng đấu giá hoặc bán thành công và hoàn tất thanh toán (COD / VNPay)."
           actionLabel="Đăng nhập ngay"
           onAction={() => navigation.navigate('Auth', { screen: 'Login' })}
         />
@@ -244,10 +253,10 @@ export default function OrderListScreen() {
         onEndReachedThreshold={0.4}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching && !isFetchingNextPage}
+            refreshing={isManualRefreshing}
             onRefresh={handleRefresh}
-            tintColor={colors.vermilion}
-            colors={[colors.vermilion]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
         showsVerticalScrollIndicator={false}

@@ -67,7 +67,7 @@ export default function RootNavigator() {
           },
           headerTitleStyle: {
             fontFamily: fontFamily.sansBold,
-            fontSize: 17,
+            fontSize: 18,
             color: colors.ink,
           },
           headerTintColor: colors.ink,

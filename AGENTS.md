@@ -1,7 +1,7 @@
 # Working Agreements & Architecture Rules — Online Auction Mobile
 
 Repo: `online-auction-mobile`
-Tech stack: **Expo SDK 58 (Managed Workflow) + React Native 0.88 + TypeScript + React Navigation v7 (Native Stack & Bottom Tabs) + StyleSheet (`src/theme/`) + TanStack Query v5 + Redux Toolkit + Axios + Socket.IO Client + Expo Secure Store + Lucide Icons + `react-native-toast-message` + `expo-image` + React Hook Form + Zod**.
+Tech stack: **Expo SDK 58 (Managed Workflow) + React Native 0.88 + TypeScript + React Navigation v7 (Native Stack & Bottom Tabs) + StyleSheet (`src/theme/`) + TanStack Query v5 + Redux Toolkit + Axios + Socket.IO Client + Expo Secure Store + Lucide Icons + `react-native-toast-message` + `expo-image` + React Hook Form + Zod + `react-native-webview` + `expo-web-browser` + `expo-linking` + `expo-crypto` + `expo-image-picker`**.
 
 ---
 
@@ -27,7 +27,7 @@ src/
 ├── api/                  # client.ts (Axios cấu hình với single-flight refresh mutex), *.api.ts
 ├── components/           # Shared Defensive UI (ErrorBoundary, EmptyState, ErrorState, StatusBadge, Skeleton, AppImage, AppToast, OfflineBanner)
 ├── contracts/            # api.generated.ts (sinh tự động từ contracts/openapi/*.json)
-├── features/             # 6 domain: auth/, products/, auctions/, orders/, payments/, notifications/
+├── features/             # 7 domain: auth/, products/, auctions/, orders/, payments/, notifications/, seller/
 │   └── <domain>/         # components/, hooks/, mocks/, screens/
 ├── lib/                  # Helper lõi: money.ts (BigInt), time.ts (UTC), idempotency.ts (UUID), socket.ts, queryClient.ts
 ├── navigation/           # RootNavigator.tsx (AuthStack, MainTabs 5 tab, DetailScreens), linking.ts, types.ts
@@ -41,9 +41,9 @@ src/
 ## 3. Quy chuẩn Giao diện & Design System (`docs/DESIGN.md`)
 
 1. **Styling & Tokens:** Dùng `StyleSheet.create` kết hợp token từ `src/theme/` (`colors`, `fontFamily`, `typography`, `spacing`, `radius`, `layout`).
-2. **Bảng màu AuctionHub (Light Mode Only):**
-   - Nền chính `canvas` (`#F7F6F2`), card/header `surface` (`#FFFFFF`), viền `1px` `hairline` (`#E2DFD7`), chữ chính `ink` (`#141413`), chữ phụ `muted` (`#5C5C58`), màu nhấn `vermilion` (`#D9381E`).
-   - **CẤM** dùng màu `#2563EB`, nền slate `#F8FAFC`, Dark Mode toggle, hoặc đổ bóng nặng thay cho viền `1px`.
+2. **Bảng màu "Auction Trust" (Light Mode Only):**
+   - Nền chính `canvas` (`#F8F9FF`), card/header `surface` (`#FFFFFF`), ô giá & input `surfaceLow` (`#EFF4FF`), viền `1px` `hairline` (`#E2E8F0`), chữ chính `ink` (`#0F172A`), chữ phụ `muted` (`#475569`), màu chủ đạo `primary` (`#2563EB`), trạng thái live/cảnh báo gấp/lỗi `dangerStrong` (`#DC2626` / `danger`: `#EF4444`), thành công `emeraldStrong` (`#047857`), chờ xử lý `amberStrong` (`#B45309`).
+   - Dùng nền hex đặc cho badge trạng thái (tránh `rgba` trong suốt khi đè trên ảnh) và không thêm Dark Mode toggle.
 3. **Typography & Icons:**
    - Dùng `PlusJakartaSans_*` cho văn bản tiếng Việt; bắt buộc dùng `JetBrainsMono_*` + `tabular-nums` cho tiền VND, đồng hồ đếm ngược và ID.
    - Dùng `lucide-react-native` (`strokeWidth={1.5}`), **CẤM** dùng Emoji làm icon UI.
@@ -95,10 +95,11 @@ src/
 7. **Socket kết nối thẳng & Quyền Guest:**
    - Android Emulator: `http://10.0.2.2:8080` (REST), `http://10.0.2.2:3003/auctions` (Socket Auction), `http://10.0.2.2:3006/notifications` (Socket Notif).
    - iOS Simulator: `http://localhost:8080`, `http://localhost:3003/auctions`, `http://localhost:3006/notifications`.
-   - Thiết bị thật: Dùng IP mạng LAN của máy chạy backend (`http://192.168.x.x:PORT`).
+   - Thiết bị Android thật qua `adb reverse` (khuyên dùng cho Expo Go): forward đủ 5 port (`8080`, `3003`, `3006`, `8081`, `5173`) rồi dùng `http://localhost:...`.
+   - Thiết bị thật qua LAN Wi-Fi: Dùng IP mạng LAN của máy chạy backend (`http://192.168.x.x:PORT`).
    - `auctionSocket` cho phép kết nối guest read-only; **`notifSocket` bắt buộc có `accessToken`**, tuyệt đối không connect khi chưa đăng nhập.
 8. **Người dẫn đầu đấu giá:**
-   - Schema `Auction` không có trường `leadingBidderId`. FE xác định người dẫn đầu qua `bids[0]?.bidderId` từ `GET /api/auctions/{id}/bids` hoặc `newBidderId` từ event `auction:bid_updated`. Nếu trùng user hiện tại thì khóa nút bid.
+   - Schema `Auction` trả trực tiếp `leadingBidderId: string | null`. FE ưu tiên xác định người dẫn đầu theo thứ tự: `realtimeLeader` (từ event `auction:bid_updated` mang `newBidderId`) → `auction.leadingBidderId` → `bids[0]?.bidderId` từ `GET /api/auctions/{id}/bids`. Nếu trùng user hiện tại thì khóa nút bid và hiển thị nhãn đang dẫn đầu.
 
 ---
 

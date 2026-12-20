@@ -40,7 +40,7 @@ export default function MainTabNavigator() {
           height: layout.headerHeight + insets.top,
         },
         headerTitle: ({ children }) => <BrandTabHeaderTitle title={children} />,
-        tabBarActiveTintColor: colors.vermilion,
+        tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
           backgroundColor: colors.surface,
@@ -57,7 +57,7 @@ export default function MainTabNavigator() {
         },
         tabBarLabelStyle: {
           fontFamily: fontFamily.sansSemiBold,
-          fontSize: 11,
+          fontSize: 12,
         },
         tabBarIcon: ({ color, size }) => {
           const iconSize = Math.min(size, 22);
@@ -108,7 +108,7 @@ export default function MainTabNavigator() {
           tabBarLabel: 'Thông báo',
           tabBarBadge: unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : undefined,
           tabBarBadgeStyle: {
-            backgroundColor: colors.vermilion,
+            backgroundColor: colors.danger,
             color: colors.white,
             fontFamily: fontFamily.sansBold,
             fontSize: 10,
@@ -137,11 +137,11 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
   },
   headerTitleText: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 17,
+    fontSize: 18,
     letterSpacing: -0.2,
     color: colors.ink,
   },

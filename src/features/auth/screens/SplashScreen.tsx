@@ -17,7 +17,7 @@ export default function SplashScreen() {
         <Text style={styles.tagline}>Đấu giá trực tuyến minh bạch theo thời gian thực</Text>
 
         <View style={styles.loaderRow}>
-          <ActivityIndicator size="small" color={colors.vermilion} />
+          <ActivityIndicator size="small" color={colors.primary} />
           <Text style={styles.loadingText}>Đang khôi phục phiên đăng nhập...</Text>
         </View>
       </View>
@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingVertical: spacing.xxxl,
     paddingHorizontal: spacing.xxl,
     alignItems: 'center',
@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
   },
   brandText: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 26,
+    fontSize: 28,
     letterSpacing: -0.5,
     color: colors.ink,
   },
@@ -59,14 +59,14 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     marginLeft: spacing.xs,
     marginTop: 6,
   },
   tagline: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.muted,
     textAlign: 'center',
     marginBottom: spacing.xxl,
@@ -78,11 +78,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
   },
   loadingText: {
     fontFamily: fontFamily.sansMedium,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.ink,
   },
 });
