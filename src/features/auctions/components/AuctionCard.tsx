@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowRight, Clock } from 'lucide-react-native';
 import type { Auction } from '../../../api/auction.api';
 import { AppImage, StatusBadge } from '../../../components';
 import { formatVnd } from '../../../lib/money';
@@ -36,27 +36,31 @@ export function AuctionCard({ auction, onPress, onCountdownExpire }: AuctionCard
       ? auction?.startingPrice ?? '0'
       : auction?.currentPrice ?? auction?.startingPrice ?? '0';
 
-  const ctaLabel = isActive ? 'Vào phòng' : isPending ? 'Xem chi tiết' : 'Xem kết quả';
+  const ctaLabel = isActive
+    ? 'Vào phòng'
+    : isPending
+      ? 'Xem chi tiết phiên'
+      : 'Xem kết quả';
 
   return (
     <TouchableOpacity
       style={styles.card}
       onPress={() => onPress(auction)}
-      activeOpacity={0.85}
+      activeOpacity={0.88}
       accessibilityRole="button"
       accessibilityLabel={auction?.productTitle ?? 'Phiên đấu giá'}
     >
-      <View style={styles.thumbWrap}>
-        <AppImage
-          key={auction?.productThumbnail ?? `auc-thumb-${auction?.id ?? 'none'}`}
-          uri={auction?.productThumbnail}
-          style={styles.thumb}
-          placeholderIconSize={24}
-        />
-      </View>
+      <View style={styles.topRow}>
+        <View style={styles.thumbWrap}>
+          <AppImage
+            key={auction?.productThumbnail ?? `auc-thumb-${auction?.id ?? 'none'}`}
+            uri={auction?.productThumbnail}
+            style={styles.thumb}
+            placeholderIconSize={24}
+          />
+        </View>
 
-      <View style={styles.body}>
-        <View style={styles.topArea}>
+        <View style={styles.infoCol}>
           <View style={styles.metaRow}>
             <Text style={styles.codeText} numberOfLines={1}>
               {formatShortAuctionCode(auction?.id)}
@@ -64,6 +68,7 @@ export function AuctionCard({ auction, onPress, onCountdownExpire }: AuctionCard
 
             {isActive ? (
               <View style={styles.countdownPill}>
+                <View style={styles.liveDot} />
                 <CountdownText
                   targetIso={auction?.endTime}
                   style={styles.countdownText}
@@ -79,6 +84,18 @@ export function AuctionCard({ auction, onPress, onCountdownExpire }: AuctionCard
             {auction?.productTitle ?? 'Sản phẩm đấu giá'}
           </Text>
 
+          {isPending ? (
+            <View style={styles.pendingCountdownRow}>
+              <Clock size={12} color={colors.amberStrong} strokeWidth={1.9} />
+              <Text style={styles.pendingCountdownLabel}>Mở sau: </Text>
+              <CountdownText
+                targetIso={auction?.startTime}
+                style={styles.pendingCountdownValue}
+                onExpire={onCountdownExpire}
+              />
+            </View>
+          ) : null}
+
           {isLeading ? (
             <View style={styles.leadingPill}>
               <Text style={styles.leadingPillText} numberOfLines={1}>
@@ -87,29 +104,32 @@ export function AuctionCard({ auction, onPress, onCountdownExpire }: AuctionCard
             </View>
           ) : null}
         </View>
+      </View>
 
-        <View style={styles.footer}>
-          <View style={styles.priceCol}>
-            <Text style={styles.priceLabel}>{priceLabel}</Text>
-            <Text style={styles.priceValue} numberOfLines={1}>
-              {formatVnd(priceValue)}
-            </Text>
-          </View>
+      <View style={styles.footer}>
+        <View style={styles.priceBox}>
+          <Text style={styles.priceLabel}>{priceLabel}</Text>
+          <Text
+            style={[styles.priceValue, isActive && styles.priceValueActive]}
+            numberOfLines={1}
+          >
+            {formatVnd(priceValue)}
+          </Text>
+        </View>
 
-          <View style={[styles.ctaButton, isActive ? styles.ctaPrimary : styles.ctaSecondary]}>
-            <Text
-              style={[
-                styles.ctaText,
-                isActive ? styles.ctaPrimaryText : styles.ctaSecondaryText,
-              ]}
-              numberOfLines={1}
-            >
-              {ctaLabel}
-            </Text>
-            {isActive ? (
-              <ArrowRight size={14} color={colors.white} strokeWidth={1.5} />
-            ) : null}
-          </View>
+        <View style={[styles.ctaButton, isActive ? styles.ctaPrimary : styles.ctaSecondary]}>
+          <Text
+            style={[
+              styles.ctaText,
+              isActive ? styles.ctaPrimaryText : styles.ctaSecondaryText,
+            ]}
+            numberOfLines={1}
+          >
+            {ctaLabel}
+          </Text>
+          {isActive ? (
+            <ArrowRight size={14} color={colors.white} strokeWidth={2} />
+          ) : null}
         </View>
       </View>
     </TouchableOpacity>
@@ -118,20 +138,23 @@ export function AuctionCard({ auction, onPress, onCountdownExpire }: AuctionCard
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row',
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.md,
   },
+  topRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
   thumbWrap: {
-    width: 96,
-    height: 96,
+    width: 100,
+    height: 100,
     borderRadius: radius.md,
     overflow: 'hidden',
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     flexShrink: 0,
@@ -140,13 +163,9 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  body: {
+  infoCol: {
     flex: 1,
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  topArea: {
-    gap: spacing.xs,
+    gap: spacing.xs + 2,
   },
   metaRow: {
     flexDirection: 'row',
@@ -157,26 +176,54 @@ const styles = StyleSheet.create({
   codeText: {
     fontFamily: fontFamily.monoMedium,
     fontSize: 11,
-    color: colors.muted,
+    color: colors.subtle,
     fontVariant: ['tabular-nums'],
   },
   countdownPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.dangerBorder,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.dangerStrong,
   },
   countdownText: {
     fontFamily: fontFamily.monoBold,
     fontSize: 11,
-    color: colors.vermilion,
+    color: colors.dangerStrong,
     fontVariant: ['tabular-nums'],
   },
   title: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
     color: colors.ink,
+  },
+  pendingCountdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  pendingCountdownLabel: {
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 12,
+    color: colors.amberStrong,
+    marginLeft: 4,
+  },
+  pendingCountdownValue: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: 12,
+    color: colors.amberStrong,
+    fontVariant: ['tabular-nums'],
   },
   leadingPill: {
     alignSelf: 'flex-start',
@@ -184,57 +231,62 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.full,
     backgroundColor: colors.emeraldSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.emeraldBorder,
   },
   leadingPillText: {
     fontFamily: fontFamily.sansSemiBold,
     fontSize: 11,
-    color: colors.emerald,
+    color: colors.emeraldStrong,
   },
   footer: {
-    paddingTop: spacing.sm,
-    borderTopWidth: layout.borderWidth,
-    borderTopColor: colors.hairline,
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.sm + 2,
   },
-  priceCol: {
+  priceBox: {
     flex: 1,
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     gap: 2,
   },
   priceLabel: {
-    fontFamily: fontFamily.sansRegular,
+    fontFamily: fontFamily.sansMedium,
     fontSize: 11,
     color: colors.muted,
   },
   priceValue: {
     fontFamily: fontFamily.monoBold,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
+  priceValueActive: {
+    color: colors.primary,
+  },
   ctaButton: {
     minHeight: layout.minTouchTarget,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
     flexShrink: 0,
   },
   ctaPrimary: {
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
   },
   ctaSecondary: {
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
-    borderColor: colors.hairline,
+    borderColor: colors.outline,
   },
   ctaText: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 12,
+    fontSize: 13,
   },
   ctaPrimaryText: {
     color: colors.white,
@@ -245,4 +297,3 @@ const styles = StyleSheet.create({
 });
 
 export default AuctionCard;
-

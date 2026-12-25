@@ -6,6 +6,11 @@ export { BidBar } from './components/BidBar';
 export { BidHistoryList } from './components/BidHistoryList';
 export { CountdownText } from './components/CountdownText';
 export {
+  AuctionFilterModal,
+  DEFAULT_AUCTION_FILTER_VALUES,
+  type AuctionFilterValues,
+} from './components/AuctionFilterModal';
+export {
   auctionKeys,
   useAuctionBidsInfiniteQuery,
   useAuctionDetailQuery,
@@ -29,5 +34,6 @@ export {
   formatShortAuctionCode,
   multiplyVnd,
   sanitizeVndDigits,
+  stepBidAmountByDelta,
 } from './utils/auctionHelper';
 

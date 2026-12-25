@@ -1,5 +1,5 @@
 import type { Auction } from '../../../api/auction.api';
-import { addVnd, formatVnd, isValidVnd, parseVnd } from '../../../lib/money';
+import { addVnd, compareVnd, formatVnd, isValidVnd, parseVnd, subtractVnd } from '../../../lib/money';
 import { formatLocalTime } from '../../../lib/time';
 
 export function multiplyVnd(amount: string, multiplier: number): string {
@@ -110,6 +110,37 @@ export function formatBidTimestamp(isoString: string | null | undefined): string
   if (diffHours < 24) return `${diffHours} giờ trước`;
 
   return formatLocalTime(isoString);
+}
+
+/**
+ * Steps a VND bid amount up or down by one `bidIncrement` using BigInt math.
+ * Always clamps the result at or above `minBid`.
+ */
+export function stepBidAmountByDelta(
+  currentAmount: string,
+  minBid: string,
+  increment: string,
+  direction: 'inc' | 'dec'
+): string {
+  const safeMin = isValidVnd(minBid) ? minBid : '0';
+  const safeInc = isValidVnd(increment) ? increment : '0';
+  const validCurrent = isValidVnd(currentAmount) ? currentAmount : safeMin;
+
+  try {
+    if (direction === 'inc') {
+      const base = compareVnd(validCurrent, safeMin) < 0 ? safeMin : validCurrent;
+      return addVnd(base, safeInc);
+    }
+
+    if (compareVnd(validCurrent, safeMin) <= 0) {
+      return safeMin;
+    }
+
+    const next = subtractVnd(validCurrent, safeInc);
+    return compareVnd(next, safeMin) < 0 ? safeMin : next;
+  } catch {
+    return safeMin;
+  }
 }
 
 /**

@@ -8,7 +8,15 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertCircle, CheckCircle2, Gavel, Lock, LogIn } from 'lucide-react-native';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Gavel,
+  Lock,
+  LogIn,
+  Minus,
+  Plus,
+} from 'lucide-react-native';
 import type { Auction } from '../../../api/auction.api';
 import type { AppApiError } from '../../../api/client';
 import { generateIdempotencyKey } from '../../../lib/idempotency';
@@ -22,6 +30,7 @@ import {
   formatCompactVndDelta,
   multiplyVnd,
   sanitizeVndDigits,
+  stepBidAmountByDelta,
 } from '../utils/auctionHelper';
 
 const QUICK_STEPS = [1, 2, 5] as const;
@@ -50,7 +59,6 @@ export function BidBar({
     [auction, hasBids]
   );
 
-  // Track user's custom typed or selected value relative to current minBid
   const [userDraft, setUserDraft] = useState<{ baseMin: string; amount: string }>({
     baseMin: minBid,
     amount: minBid,
@@ -58,10 +66,8 @@ export function BidBar({
   const [inputFocused, setInputFocused] = useState(false);
   const [bidError, setBidError] = useState<string | null>(null);
 
-  // Idempotency key: preserved on network retry for the same amount; reset when amount changes or completes
   const pendingAttemptRef = useRef<{ amount: string; key: string } | null>(null);
 
-  // If server minBid advanced (e.g. someone else bid), automatically sync displayed bid up to new minBid
   const effectiveAmount = useMemo(() => {
     if (userDraft.baseMin === minBid) {
       return userDraft.amount;
@@ -76,6 +82,14 @@ export function BidBar({
     return minBid;
   }, [minBid, userDraft]);
 
+  const isAtOrBelowMin = useMemo(() => {
+    try {
+      return !isValidVnd(effectiveAmount) || compareVnd(effectiveAmount, minBid) <= 0;
+    } catch {
+      return true;
+    }
+  }, [effectiveAmount, minBid]);
+
   const isSeller = Boolean(user?.id && auction.sellerId === user.id);
   const isAdmin = user?.role === 'ADMIN';
   const isTimeOver = auction.status === 'ACTIVE' && getRemainingMs(auction.endTime) <= 0;
@@ -87,6 +101,17 @@ export function BidBar({
       pendingAttemptRef.current = null;
     }
     setUserDraft({ baseMin: minBid, amount: nextAmount });
+  };
+
+  const handleStepDelta = (direction: 'inc' | 'dec') => {
+    if (isLeading || isSubmitting) return;
+    const next = stepBidAmountByDelta(
+      effectiveAmount,
+      minBid,
+      auction.bidIncrement ?? '0',
+      direction
+    );
+    setSelectedAmount(next);
   };
 
   const handlePlaceBid = async () => {
@@ -125,10 +150,8 @@ export function BidBar({
         apiErr?.status === 409;
 
       if (isBusinessError) {
-        // Business rejection: clear key so user gets a fresh key for the next adjusted bid
         pendingAttemptRef.current = null;
       }
-      // Network/5xx timeout: keep pendingAttemptRef so tapping Retry reuses the same Idempotency-Key
 
       const message =
         apiErr?.status === 409
@@ -138,7 +161,7 @@ export function BidBar({
     }
   };
 
-  // 1. Auction not ACTIVE (PENDING / ENDED / INITIALIZING / CANCELLED / time expired)
+  // 1. Auction not ACTIVE
   if (!isAuctionActive) {
     let bannerTitle = 'Phiên đấu giá đã đóng';
     let bannerDetail = 'Không thể đặt giá ở thời điểm này.';
@@ -164,7 +187,7 @@ export function BidBar({
       <SafeAreaView style={styles.safeFooter} edges={['bottom']}>
         <View style={styles.lockedWrap}>
           <View style={styles.lockedRow}>
-            <Lock size={16} color={colors.muted} strokeWidth={1.5} />
+            <Lock size={16} color={colors.muted} strokeWidth={1.7} />
             <View style={styles.lockedTextCol}>
               <Text style={styles.lockedTitle}>{bannerTitle}</Text>
               <Text style={styles.lockedDetail}>{bannerDetail}</Text>
@@ -190,7 +213,7 @@ export function BidBar({
             activeOpacity={0.85}
             accessibilityRole="button"
           >
-            <LogIn size={16} color={colors.white} strokeWidth={1.5} />
+            <LogIn size={16} color={colors.white} strokeWidth={1.8} />
             <Text style={styles.loginBtnText}>Đăng nhập để đặt giá</Text>
           </TouchableOpacity>
         </View>
@@ -198,13 +221,13 @@ export function BidBar({
     );
   }
 
-  // 3. Seller cannot bid on their own auction (403)
+  // 3. Seller cannot bid on their own auction
   if (isSeller) {
     return (
       <SafeAreaView style={styles.safeFooter} edges={['bottom']}>
         <View style={styles.lockedWrap}>
-          <View style={styles.lockedRow}>
-            <Lock size={16} color={colors.amber} strokeWidth={1.5} />
+          <View style={styles.lockedRowWarn}>
+            <Lock size={16} color={colors.amberStrong} strokeWidth={1.8} />
             <View style={styles.lockedTextCol}>
               <Text style={styles.lockedTitle}>Bạn là người bán phiên này</Text>
               <Text style={styles.lockedDetail}>
@@ -217,13 +240,13 @@ export function BidBar({
     );
   }
 
-  // 4. Admin role cannot bid per OpenAPI contract (only USER, SELLER)
+  // 4. Admin cannot bid
   if (isAdmin) {
     return (
       <SafeAreaView style={styles.safeFooter} edges={['bottom']}>
         <View style={styles.lockedWrap}>
           <View style={styles.lockedRow}>
-            <Lock size={16} color={colors.muted} strokeWidth={1.5} />
+            <Lock size={16} color={colors.muted} strokeWidth={1.7} />
             <View style={styles.lockedTextCol}>
               <Text style={styles.lockedTitle}>Tài khoản Quản trị viên</Text>
               <Text style={styles.lockedDetail}>
@@ -236,13 +259,13 @@ export function BidBar({
     );
   }
 
-  // 5. Active bidding cockpit (with Leading-Bidder Lock when isLeading === true)
+  // 5. Active bidding cockpit with +/- BigInt stepper
   return (
     <SafeAreaView style={styles.safeFooter} edges={['bottom']}>
       <View style={styles.cockpit}>
         {isLeading ? (
           <View style={styles.leadingNotice}>
-            <CheckCircle2 size={16} color={colors.emerald} strokeWidth={1.5} />
+            <CheckCircle2 size={16} color={colors.emeraldStrong} strokeWidth={1.8} />
             <Text style={styles.leadingNoticeText}>
               Bạn đang dẫn đầu phiên — nút đặt giá tạm khóa để tránh đặt đè.
             </Text>
@@ -251,7 +274,7 @@ export function BidBar({
 
         {bidError ? (
           <View style={styles.errorBanner}>
-            <AlertCircle size={15} color={colors.vermilion} strokeWidth={1.5} />
+            <AlertCircle size={15} color={colors.dangerStrong} strokeWidth={1.8} />
             <Text style={styles.errorText}>{bidError}</Text>
           </View>
         ) : null}
@@ -290,8 +313,31 @@ export function BidBar({
           })}
         </View>
 
-        {/* Bid amount input + primary CTA */}
-        <View style={styles.actionRow}>
+        {/* - / Amount Input / + Stepper Row */}
+        <View style={styles.stepperRow}>
+          <TouchableOpacity
+            style={[
+              styles.stepperBtn,
+              (isLeading || isSubmitting || isAtOrBelowMin) &&
+                styles.stepperBtnDisabled,
+            ]}
+            onPress={() => handleStepDelta('dec')}
+            disabled={isLeading || isSubmitting || isAtOrBelowMin}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Giảm 1 bước giá"
+          >
+            <Minus
+              size={18}
+              color={
+                isLeading || isSubmitting || isAtOrBelowMin
+                  ? colors.outline
+                  : colors.ink
+              }
+              strokeWidth={2.2}
+            />
+          </TouchableOpacity>
+
           <View
             style={[
               styles.amountBox,
@@ -299,8 +345,8 @@ export function BidBar({
               isLeading && styles.amountBoxDisabled,
             ]}
           >
-            <Text style={styles.amountBoxLabel}>
-              Mức giá đặt (tối thiểu {formatVnd(minBid)})
+            <Text style={styles.amountBoxLabel} numberOfLines={1}>
+              Tối thiểu {formatVnd(minBid)}
             </Text>
             {inputFocused ? (
               <TextInput
@@ -313,7 +359,7 @@ export function BidBar({
                 autoFocus
                 style={styles.amountInput}
                 placeholder={minBid}
-                placeholderTextColor={colors.muted}
+                placeholderTextColor={colors.subtle}
               />
             ) : (
               <TouchableOpacity
@@ -334,38 +380,59 @@ export function BidBar({
 
           <TouchableOpacity
             style={[
-              styles.bidButton,
-              (isLeading || isSubmitting) && styles.bidButtonDisabled,
+              styles.stepperBtn,
+              (isLeading || isSubmitting) && styles.stepperBtnDisabled,
             ]}
-            onPress={() => {
-              void handlePlaceBid();
-            }}
+            onPress={() => handleStepDelta('inc')}
             disabled={isLeading || isSubmitting}
-            activeOpacity={0.85}
+            activeOpacity={0.8}
             accessibilityRole="button"
+            accessibilityLabel="Tăng 1 bước giá"
           >
-            {isSubmitting ? (
-              <ActivityIndicator size="small" color={colors.white} />
-            ) : (
-              <>
-                <Gavel
-                  size={16}
-                  color={isLeading ? colors.muted : colors.white}
-                  strokeWidth={1.5}
-                />
-                <Text
-                  style={[
-                    styles.bidButtonText,
-                    isLeading && styles.bidButtonTextDisabled,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {isLeading ? 'Đang dẫn đầu' : 'Đặt giá ngay'}
-                </Text>
-              </>
-            )}
+            <Plus
+              size={18}
+              color={isLeading || isSubmitting ? colors.outline : colors.primary}
+              strokeWidth={2.2}
+            />
           </TouchableOpacity>
         </View>
+
+        {/* Full-width primary Place Bid CTA */}
+        <TouchableOpacity
+          style={[
+            styles.bidButton,
+            (isLeading || isSubmitting) && styles.bidButtonDisabled,
+          ]}
+          onPress={() => {
+            void handlePlaceBid();
+          }}
+          disabled={isLeading || isSubmitting}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          {isSubmitting ? (
+            <ActivityIndicator size="small" color={colors.white} />
+          ) : (
+            <>
+              <Gavel
+                size={17}
+                color={isLeading ? colors.muted : colors.white}
+                strokeWidth={1.9}
+              />
+              <Text
+                style={[
+                  styles.bidButtonText,
+                  isLeading && styles.bidButtonTextDisabled,
+                ]}
+                numberOfLines={1}
+              >
+                {isLeading
+                  ? 'Bạn đang dẫn đầu'
+                  : `Đặt giá ngay · ${formatVnd(effectiveAmount || minBid)}`}
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
@@ -375,7 +442,7 @@ const styles = StyleSheet.create({
   safeFooter: {
     backgroundColor: colors.surface,
     borderTopWidth: layout.borderWidth,
-    borderTopColor: colors.ink,
+    borderTopColor: colors.hairline,
   },
   cockpit: {
     paddingHorizontal: spacing.lg,
@@ -388,6 +455,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.emeraldSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.emeraldBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -397,13 +466,15 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sansSemiBold,
     fontSize: 12,
     lineHeight: 17,
-    color: colors.emerald,
+    color: colors.emeraldStrong,
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.dangerBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -413,7 +484,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sansMedium,
     fontSize: 12,
     lineHeight: 17,
-    color: colors.vermilion,
+    color: colors.dangerStrong,
   },
   stepRow: {
     flexDirection: 'row',
@@ -421,18 +492,18 @@ const styles = StyleSheet.create({
   },
   stepBtn: {
     flex: 1,
-    minHeight: layout.minTouchTarget,
+    minHeight: 44,
     paddingHorizontal: spacing.xs,
     borderRadius: radius.md,
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepBtnActive: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   stepBtnDisabled: {
     opacity: 0.5,
@@ -452,68 +523,83 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   stepDeltaActive: {
-    color: 'rgba(255, 255, 255, 0.85)',
+    color: colors.primaryContainer,
   },
-  actionRow: {
+  stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
+  stepperBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnDisabled: {
+    opacity: 0.5,
+  },
   amountBox: {
     flex: 1,
     minHeight: 48,
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   amountBoxFocused: {
     backgroundColor: colors.surface,
-    borderColor: colors.ink,
+    borderColor: colors.primary,
   },
   amountBoxDisabled: {
     opacity: 0.65,
   },
   amountBoxLabel: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
   },
   amountPreview: {
     fontFamily: fontFamily.monoBold,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.ink,
     fontVariant: ['tabular-nums'],
-    marginTop: 2,
+    marginTop: 1,
   },
   amountInput: {
+    width: '100%',
+    textAlign: 'center',
     fontFamily: fontFamily.monoBold,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.ink,
     fontVariant: ['tabular-nums'],
     padding: 0,
-    marginTop: 2,
+    marginTop: 1,
   },
   bidButton: {
     height: 48,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
-    flexShrink: 0,
+    gap: spacing.xs + 2,
   },
   bidButtonDisabled: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceContainer,
   },
   bidButtonText: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.white,
   },
   bidButtonTextDisabled: {
@@ -527,7 +613,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  lockedRowWarn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.amberSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.amberBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
@@ -538,13 +637,13 @@ const styles = StyleSheet.create({
   },
   lockedTitle: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.ink,
   },
   lockedDetail: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     color: colors.muted,
   },
   guestWrap: {
@@ -561,32 +660,31 @@ const styles = StyleSheet.create({
   },
   guestLabel: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   guestMinPrice: {
     fontFamily: fontFamily.monoBold,
-    fontSize: 15,
-    color: colors.ink,
+    fontSize: 16,
+    color: colors.primary,
     fontVariant: ['tabular-nums'],
   },
   loginBtn: {
     height: 48,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+    gap: spacing.xs + 2,
     flexShrink: 0,
   },
   loginBtnText: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.white,
   },
 });
 
 export default BidBar;
-
