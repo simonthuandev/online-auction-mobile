@@ -5,7 +5,7 @@ export type NotificationNavigationTarget =
   | { screen: 'AuctionRoom'; params: { auctionId: string } }
   | { screen: 'OrderDetail'; params: { orderId: string } };
 
-export type NotificationTone = 'vermilion' | 'emerald' | 'amber' | 'neutral';
+export type NotificationTone = 'danger' | 'primary' | 'emerald' | 'amber' | 'neutral';
 
 export interface NotificationTypeMeta {
   label: string;
@@ -37,6 +37,13 @@ const TYPE_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
 };
 
 export function getNotificationTypeMeta(type: string | null | undefined): NotificationTypeMeta {
+  if (type === 'FRAUD_ALERT') {
+    return {
+      label: 'Cảnh báo gian lận',
+      tone: 'danger',
+      actionHint: 'Xem phiên đấu giá',
+    };
+  }
   if (type && type in TYPE_META_MAP) {
     return TYPE_META_MAP[type as NotificationType];
   }

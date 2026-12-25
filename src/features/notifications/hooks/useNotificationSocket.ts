@@ -15,6 +15,10 @@ import {
   useUnreadNotificationCountQuery,
 } from './useNotifications';
 import { resolveNotificationTarget } from '../utils/notificationHelper';
+import {
+  hydrateNotificationMuteState,
+  isNotificationToastMuted,
+} from '../utils/notificationMute';
 import { orderKeys } from '../../orders/hooks/useOrders';
 
 const MAX_SEEN_IDS = 200;
@@ -104,6 +108,10 @@ export function useNotificationSocket(): void {
   );
 
   useEffect(() => {
+    void hydrateNotificationMuteState();
+  }, []);
+
+  useEffect(() => {
     const handleNewNotification = (payload: Notification) => {
       if (!payload || typeof payload !== 'object' || !payload.id) {
         return;
@@ -158,7 +166,11 @@ export function useNotificationSocket(): void {
         }
       }
 
-      triggerNotificationHaptic(payload.type);
+      const isMuted = isNotificationToastMuted();
+
+      if (!isMuted) {
+        triggerNotificationHaptic(payload.type);
+      }
 
       if (payload.type === 'PAYMENT_SUCCESS' || payload.type === 'AUCTION_WON') {
         void queryClient.invalidateQueries({ queryKey: orderKeys.all });
@@ -173,7 +185,7 @@ export function useNotificationSocket(): void {
         }
       }
 
-      if (AppState.currentState === 'active') {
+      if (AppState.currentState === 'active' && !isMuted) {
         showToast({
           type: 'notification',
           title: payload.title ?? 'Thông báo mới',

@@ -7,8 +7,11 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  deleteAllNotifications,
+  deleteNotification,
   getNotifications,
   getUnreadNotificationCount,
+  markAllNotificationsRead,
   markNotificationAsRead,
   type Notification,
   type NotificationPage,
@@ -20,7 +23,7 @@ import { store, useAppDispatch, useAppSelector } from '../../../store';
 import { setUnreadNotificationCount } from '../../../store/uiSlice';
 import { isDemoNotification } from '../utils/notificationHelper';
 
-export type NotificationFilter = 'ALL' | 'UNREAD';
+export type NotificationFilter = 'ALL' | 'UNREAD' | 'READ';
 
 const PAGE_SIZE = 20;
 
@@ -31,9 +34,58 @@ export const notificationKeys = {
   unreadCount: () => [...notificationKeys.all, 'unreadCount'] as const,
 };
 
+function clearInfinitePages(
+  existing: InfiniteData<NotificationPage, number> | undefined
+): InfiniteData<NotificationPage, number> | undefined {
+  if (!existing || !existing.pages?.length) return existing;
+  return {
+    ...existing,
+    pages: existing.pages.map((page) => ({
+      ...page,
+      items: [],
+      total: 0,
+    })),
+  };
+}
+
+function removeFromInfinitePages(
+  existing: InfiniteData<NotificationPage, number> | undefined,
+  targetId: string
+): { next: InfiniteData<NotificationPage, number> | undefined; removedCount: number } {
+  if (!existing || !existing.pages?.length) {
+    return { next: existing, removedCount: 0 };
+  }
+  let removedTotal = 0;
+  const pages = existing.pages.map((page) => {
+    const before = page.items ?? [];
+    const filtered = before.filter((item) => item.id !== targetId);
+    const removed = before.length - filtered.length;
+    removedTotal += removed;
+    return {
+      ...page,
+      items: filtered,
+      total: page.total,
+    };
+  });
+
+  if (removedTotal === 0) {
+    return { next: existing, removedCount: 0 };
+  }
+
+  return {
+    next: {
+      ...existing,
+      pages: pages.map((page) => ({
+        ...page,
+        total: Math.max(0, (page.total ?? 0) - removedTotal),
+      })),
+    },
+    removedCount: removedTotal,
+  };
+}
+
 /**
  * Resolves whether the app currently has an authenticated session or stored token.
- * Works seamlessly both alongside MOB-AUTH-01 (Redux) and during standalone testing.
  */
 export function useNotificationAuthState() {
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
@@ -76,7 +128,7 @@ export function useNotificationAuthState() {
 }
 
 /**
- * Infinite-scroll query for GET /api/notifications with ALL / UNREAD filtering.
+ * Infinite-scroll query for GET /api/notifications with ALL / UNREAD / READ filtering.
  */
 export function useNotificationsInfiniteQuery(filter: NotificationFilter, enabled: boolean) {
   const query = useInfiniteQuery<
@@ -93,7 +145,7 @@ export function useNotificationsInfiniteQuery(filter: NotificationFilter, enable
       getNotifications({
         page: pageParam,
         pageSize: PAGE_SIZE,
-        status: filter === 'UNREAD' ? 'UNREAD' : undefined,
+        status: filter === 'ALL' ? undefined : filter,
       }),
     getNextPageParam: (lastPage, allPages) => {
       const loadedCount = (allPages ?? []).reduce(
@@ -163,23 +215,61 @@ export interface MarkReadVariables {
   notification?: Notification;
 }
 
-interface MarkReadContext {
+interface NotificationCacheSnapshot {
   previousAll?: InfiniteData<NotificationPage, number>;
   previousUnread?: InfiniteData<NotificationPage, number>;
+  previousRead?: InfiniteData<NotificationPage, number>;
   previousCount?: number;
   previousReduxCount: number;
-  shouldDecrement: boolean;
+}
+
+function captureSnapshot(
+  queryClient: ReturnType<typeof useQueryClient>
+): NotificationCacheSnapshot {
+  return {
+    previousAll: queryClient.getQueryData<InfiniteData<NotificationPage, number>>(
+      notificationKeys.list('ALL')
+    ),
+    previousUnread: queryClient.getQueryData<InfiniteData<NotificationPage, number>>(
+      notificationKeys.list('UNREAD')
+    ),
+    previousRead: queryClient.getQueryData<InfiniteData<NotificationPage, number>>(
+      notificationKeys.list('READ')
+    ),
+    previousCount: queryClient.getQueryData<number>(notificationKeys.unreadCount()),
+    previousReduxCount: store.getState().ui.unreadNotificationCount,
+  };
+}
+
+function restoreSnapshot(
+  queryClient: ReturnType<typeof useQueryClient>,
+  dispatch: ReturnType<typeof useAppDispatch>,
+  context: NotificationCacheSnapshot | undefined
+) {
+  if (!context) return;
+  if (context.previousAll) {
+    queryClient.setQueryData(notificationKeys.list('ALL'), context.previousAll);
+  }
+  if (context.previousUnread) {
+    queryClient.setQueryData(notificationKeys.list('UNREAD'), context.previousUnread);
+  }
+  if (context.previousRead) {
+    queryClient.setQueryData(notificationKeys.list('READ'), context.previousRead);
+  }
+  if (typeof context.previousCount === 'number') {
+    queryClient.setQueryData(notificationKeys.unreadCount(), context.previousCount);
+  }
+  dispatch(setUnreadNotificationCount(context.previousReduxCount));
 }
 
 /**
- * Optimistically marks a notification as read via PATCH /api/notifications/{id}/read
- * and keeps both query caches and Redux unreadNotificationCount synchronized.
+ * Optimistically marks a notification as read via PATCH /api/notifications/{id}/read.
  */
 export function useMarkNotificationReadMutation() {
   const queryClient = useQueryClient();
   const dispatch = useAppDispatch();
 
-  return useMutation<Notification, AppApiError, MarkReadVariables, MarkReadContext>({
+  return useMutation<Notification, AppApiError, MarkReadVariables, NotificationCacheSnapshot>({
     mutationFn: async ({ id, notification }) => {
       if (isDemoNotification(notification)) {
         return {
@@ -191,30 +281,22 @@ export function useMarkNotificationReadMutation() {
     },
     onMutate: async ({ id, wasUnread }) => {
       await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+      const snapshot = captureSnapshot(queryClient);
 
-      const previousAll = queryClient.getQueryData<InfiniteData<NotificationPage, number>>(
-        notificationKeys.list('ALL')
-      );
-      const previousUnread = queryClient.getQueryData<InfiniteData<NotificationPage, number>>(
-        notificationKeys.list('UNREAD')
-      );
-      const previousCount = queryClient.getQueryData<number>(notificationKeys.unreadCount());
-      const previousReduxCount = store.getState().ui.unreadNotificationCount;
-
-      const foundInAll = previousAll?.pages.some((p) =>
+      const foundInAll = snapshot.previousAll?.pages.some((p) =>
         (p.items ?? []).some((n) => n.id === id && !n.isRead)
       );
-      const foundInUnread = previousUnread?.pages.some((p) =>
+      const foundInUnread = snapshot.previousUnread?.pages.some((p) =>
         (p.items ?? []).some((n) => n.id === id && !n.isRead)
       );
       const shouldDecrement = Boolean(wasUnread ?? foundInAll ?? foundInUnread);
 
-      if (previousAll) {
+      if (snapshot.previousAll) {
         queryClient.setQueryData<InfiniteData<NotificationPage, number>>(
           notificationKeys.list('ALL'),
           {
-            ...previousAll,
-            pages: previousAll.pages.map((page) => ({
+            ...snapshot.previousAll,
+            pages: snapshot.previousAll.pages.map((page) => ({
               ...page,
               items: (page.items ?? []).map((item) =>
                 item.id === id ? { ...item, isRead: true } : item
@@ -224,57 +306,29 @@ export function useMarkNotificationReadMutation() {
         );
       }
 
-      if (previousUnread) {
-        queryClient.setQueryData<InfiniteData<NotificationPage, number>>(
-          notificationKeys.list('UNREAD'),
-          {
-            ...previousUnread,
-            pages: previousUnread.pages.map((page) => {
-              const filtered = (page.items ?? []).filter((item) => item.id !== id);
-              const removed = (page.items?.length ?? 0) - filtered.length;
-              return {
-                ...page,
-                items: filtered,
-                total: Math.max(0, (page.total ?? 0) - (removed > 0 ? removed : shouldDecrement ? 1 : 0)),
-              };
-            }),
-          }
-        );
+      if (snapshot.previousUnread) {
+        const { next } = removeFromInfinitePages(snapshot.previousUnread, id);
+        if (next) {
+          queryClient.setQueryData(notificationKeys.list('UNREAD'), next);
+        }
       }
 
       if (shouldDecrement) {
-        const nextCount = Math.max(0, (previousCount ?? previousReduxCount) - 1);
+        const nextCount = Math.max(
+          0,
+          (snapshot.previousCount ?? snapshot.previousReduxCount) - 1
+        );
         queryClient.setQueryData<number>(notificationKeys.unreadCount(), nextCount);
         dispatch(setUnreadNotificationCount(nextCount));
       }
 
-      return {
-        previousAll,
-        previousUnread,
-        previousCount,
-        previousReduxCount,
-        shouldDecrement,
-      };
+      return snapshot;
     },
     onError: (error, _variables, context) => {
-      // If BE returns 404 (e.g. non-persisted notification or removed item), keep local read state
       if (error?.status === 404) {
         return;
       }
-
-      if (context?.previousAll) {
-        queryClient.setQueryData(notificationKeys.list('ALL'), context.previousAll);
-      }
-      if (context?.previousUnread) {
-        queryClient.setQueryData(notificationKeys.list('UNREAD'), context.previousUnread);
-      }
-      if (typeof context?.previousCount === 'number') {
-        queryClient.setQueryData(notificationKeys.unreadCount(), context.previousCount);
-      }
-      if (context) {
-        dispatch(setUnreadNotificationCount(context.previousReduxCount));
-      }
-
+      restoreSnapshot(queryClient, dispatch, context);
       showToast({
         type: 'error',
         title: 'Không thể cập nhật thông báo',
@@ -284,6 +338,200 @@ export function useMarkNotificationReadMutation() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
       void queryClient.invalidateQueries({ queryKey: notificationKeys.lists() });
+    },
+  });
+}
+
+/**
+ * Marks all notifications as read via PATCH /api/notifications/read-all.
+ */
+export function useMarkAllNotificationsReadMutation() {
+  const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
+
+  return useMutation<
+    { updatedCount: number },
+    AppApiError,
+    void,
+    NotificationCacheSnapshot
+  >({
+    mutationFn: markAllNotificationsRead,
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+      const snapshot = captureSnapshot(queryClient);
+
+      if (snapshot.previousAll) {
+        queryClient.setQueryData<InfiniteData<NotificationPage, number>>(
+          notificationKeys.list('ALL'),
+          {
+            ...snapshot.previousAll,
+            pages: snapshot.previousAll.pages.map((page) => ({
+              ...page,
+              items: (page.items ?? []).map((item) => ({ ...item, isRead: true })),
+            })),
+          }
+        );
+      }
+
+      const clearedUnread = clearInfinitePages(snapshot.previousUnread);
+      if (clearedUnread) {
+        queryClient.setQueryData(notificationKeys.list('UNREAD'), clearedUnread);
+      }
+
+      queryClient.setQueryData<number>(notificationKeys.unreadCount(), 0);
+      dispatch(setUnreadNotificationCount(0));
+
+      return snapshot;
+    },
+    onSuccess: (result) => {
+      showToast({
+        type: 'success',
+        title: 'Đã đánh dấu đã đọc tất cả',
+        message:
+          result.updatedCount > 0
+            ? `Đã cập nhật ${result.updatedCount} thông báo.`
+            : 'Tất cả thông báo đều đã ở trạng thái đã đọc.',
+      });
+    },
+    onError: (error, _variables, context) => {
+      restoreSnapshot(queryClient, dispatch, context);
+      showToast({
+        type: 'error',
+        title: 'Không thể đánh dấu tất cả',
+        message: error?.message || 'Vui lòng thử lại sau.',
+      });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+}
+
+/**
+ * Deletes a single notification via DELETE /api/notifications/{id}.
+ */
+export function useDeleteNotificationMutation() {
+  const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
+
+  return useMutation<
+    { deleted: boolean },
+    AppApiError,
+    { id: string; wasUnread?: boolean },
+    NotificationCacheSnapshot
+  >({
+    mutationFn: ({ id }) => deleteNotification(id),
+    onMutate: async ({ id, wasUnread }) => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+      const snapshot = captureSnapshot(queryClient);
+
+      const foundUnreadInAll = snapshot.previousAll?.pages.some((p) =>
+        (p.items ?? []).some((n) => n.id === id && !n.isRead)
+      );
+      const foundInUnread = snapshot.previousUnread?.pages.some((p) =>
+        (p.items ?? []).some((n) => n.id === id)
+      );
+      const shouldDecrement = Boolean(wasUnread ?? foundUnreadInAll ?? foundInUnread);
+
+      const allRes = removeFromInfinitePages(snapshot.previousAll, id);
+      if (allRes.next) {
+        queryClient.setQueryData(notificationKeys.list('ALL'), allRes.next);
+      }
+      const unreadRes = removeFromInfinitePages(snapshot.previousUnread, id);
+      if (unreadRes.next) {
+        queryClient.setQueryData(notificationKeys.list('UNREAD'), unreadRes.next);
+      }
+      const readRes = removeFromInfinitePages(snapshot.previousRead, id);
+      if (readRes.next) {
+        queryClient.setQueryData(notificationKeys.list('READ'), readRes.next);
+      }
+
+      if (shouldDecrement) {
+        const nextCount = Math.max(
+          0,
+          (snapshot.previousCount ?? snapshot.previousReduxCount) - 1
+        );
+        queryClient.setQueryData<number>(notificationKeys.unreadCount(), nextCount);
+        dispatch(setUnreadNotificationCount(nextCount));
+      }
+
+      return snapshot;
+    },
+    onSuccess: () => {
+      showToast({
+        type: 'success',
+        title: 'Đã xóa thông báo',
+      });
+    },
+    onError: (error, _variables, context) => {
+      if (error?.status === 404) {
+        return;
+      }
+      restoreSnapshot(queryClient, dispatch, context);
+      showToast({
+        type: 'error',
+        title: 'Không thể xóa thông báo',
+        message: error?.message || 'Vui lòng thử lại sau.',
+      });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+}
+
+/**
+ * Deletes all notifications via DELETE /api/notifications.
+ */
+export function useDeleteAllNotificationsMutation() {
+  const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
+
+  return useMutation<
+    { deletedCount: number },
+    AppApiError,
+    void,
+    NotificationCacheSnapshot
+  >({
+    mutationFn: deleteAllNotifications,
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+      const snapshot = captureSnapshot(queryClient);
+
+      const clearedAll = clearInfinitePages(snapshot.previousAll);
+      if (clearedAll) queryClient.setQueryData(notificationKeys.list('ALL'), clearedAll);
+      const clearedUnread = clearInfinitePages(snapshot.previousUnread);
+      if (clearedUnread) {
+        queryClient.setQueryData(notificationKeys.list('UNREAD'), clearedUnread);
+      }
+      const clearedRead = clearInfinitePages(snapshot.previousRead);
+      if (clearedRead) queryClient.setQueryData(notificationKeys.list('READ'), clearedRead);
+
+      queryClient.setQueryData<number>(notificationKeys.unreadCount(), 0);
+      dispatch(setUnreadNotificationCount(0));
+
+      return snapshot;
+    },
+    onSuccess: (result) => {
+      showToast({
+        type: 'success',
+        title: 'Đã xóa tất cả thông báo',
+        message:
+          result.deletedCount > 0
+            ? `Đã xóa ${result.deletedCount} thông báo.`
+            : 'Hộp thư thông báo hiện đang trống.',
+      });
+    },
+    onError: (error, _variables, context) => {
+      restoreSnapshot(queryClient, dispatch, context);
+      showToast({
+        type: 'error',
+        title: 'Không thể xóa tất cả thông báo',
+        message: error?.message || 'Vui lòng thử lại sau.',
+      });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
     },
   });
 }

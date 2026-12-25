@@ -13,7 +13,7 @@ export interface AppImageProps {
 }
 
 /**
- * Defensive image component using expo-image with Warm Stone (#EFECE6) fallback
+ * Defensive image component using expo-image with Auction Trust Surface Low (#EFF4FF) fallback
  * whenever uri is null/undefined or fails to load.
  */
 export function AppImage({
@@ -49,10 +49,10 @@ export function AppImage({
 
 const styles = StyleSheet.create({
   image: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
   },
   fallback: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     alignItems: 'center',
     justifyContent: 'center',
   },

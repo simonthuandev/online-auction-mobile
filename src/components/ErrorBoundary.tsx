@@ -51,7 +51,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       <View style={styles.container}>
         <View style={styles.card}>
           <View style={styles.iconBox}>
-            <AlertTriangle size={24} color={colors.vermilion} strokeWidth={1.5} />
+            <AlertTriangle size={24} color={colors.dangerStrong} strokeWidth={1.7} />
           </View>
           <Text style={styles.title}>
             {this.props.fallbackTitle ?? 'Đã có sự cố hiển thị'}
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.xxl,
     alignItems: 'center',
   },
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.lg,
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     minHeight: layout.minTouchTarget,
     paddingHorizontal: spacing.xl,
     borderRadius: radius.md,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,6 +1,16 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Bell, ChevronRight, Clock, Gavel, Receipt, TrendingUp } from 'lucide-react-native';
+import {
+  Bell,
+  Check,
+  ChevronRight,
+  Clock,
+  Gavel,
+  Receipt,
+  ShieldAlert,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react-native';
 import type { Notification } from '../../../api/notification.api';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import {
@@ -13,74 +23,102 @@ import {
 export interface NotificationItemProps {
   item: Notification;
   onPress: (item: Notification) => void;
+  onMarkRead?: (item: Notification) => void;
+  onDelete?: (item: Notification) => void;
   disabled?: boolean;
 }
 
-const TONE_PALETTE: Record<NotificationTone, { iconBg: string; iconColor: string; tagBg: string; tagText: string }> = {
-  vermilion: {
-    iconBg: colors.vermilionSoft,
-    iconColor: colors.vermilion,
-    tagBg: colors.vermilionSoft,
-    tagText: colors.vermilion,
+const TONE_PALETTE: Record<
+  NotificationTone,
+  { iconBg: string; iconColor: string; tagBg: string; tagText: string }
+> = {
+  danger: {
+    iconBg: colors.dangerSoft,
+    iconColor: colors.dangerStrong,
+    tagBg: colors.dangerSoft,
+    tagText: colors.dangerStrong,
+  },
+  primary: {
+    iconBg: colors.primaryContainer,
+    iconColor: colors.primary,
+    tagBg: colors.primaryContainer,
+    tagText: colors.onPrimaryContainer,
   },
   emerald: {
     iconBg: colors.emeraldSoft,
-    iconColor: colors.emerald,
+    iconColor: colors.emeraldStrong,
     tagBg: colors.emeraldSoft,
-    tagText: colors.emerald,
+    tagText: colors.emeraldStrong,
   },
   amber: {
     iconBg: colors.amberSoft,
-    iconColor: colors.amber,
+    iconColor: colors.amberStrong,
     tagBg: colors.amberSoft,
-    tagText: colors.amber,
+    tagText: colors.amberStrong,
   },
   neutral: {
-    iconBg: colors.stone,
+    iconBg: colors.surfaceLow,
     iconColor: colors.ink,
-    tagBg: colors.stone,
+    tagBg: colors.surfaceLow,
     tagText: colors.muted,
   },
 };
 
-function renderTypeIcon(type: Notification['type'] | undefined, iconColor: string) {
+function renderTypeIcon(type: Notification['type'] | string | undefined, iconColor: string) {
   switch (type) {
     case 'AUCTION_WON':
-      return <Gavel size={20} color={iconColor} strokeWidth={1.5} />;
+      return <Gavel size={20} color={iconColor} strokeWidth={1.7} />;
     case 'OUTBID':
-      return <TrendingUp size={20} color={iconColor} strokeWidth={1.5} />;
+      return <TrendingUp size={20} color={iconColor} strokeWidth={1.7} />;
     case 'AUCTION_ENDED':
-      return <Clock size={20} color={iconColor} strokeWidth={1.5} />;
+      return <Clock size={20} color={iconColor} strokeWidth={1.7} />;
     case 'PAYMENT_SUCCESS':
-      return <Receipt size={20} color={iconColor} strokeWidth={1.5} />;
+      return <Receipt size={20} color={iconColor} strokeWidth={1.7} />;
+    case 'FRAUD_ALERT':
+      return <ShieldAlert size={20} color={iconColor} strokeWidth={1.7} />;
     default:
-      return <Bell size={20} color={iconColor} strokeWidth={1.5} />;
+      return <Bell size={20} color={iconColor} strokeWidth={1.7} />;
   }
 }
 
-export function NotificationItem({ item, onPress, disabled = false }: NotificationItemProps) {
+export function NotificationItem({
+  item,
+  onPress,
+  onMarkRead,
+  onDelete,
+  disabled = false,
+}: NotificationItemProps) {
   const isUnread = !item?.isRead;
   const meta = getNotificationTypeMeta(item?.type);
   const palette = TONE_PALETTE[meta.tone];
   const target = resolveNotificationTarget(item);
   const formattedTime = formatNotificationTime(item?.createdAt);
+  const showActionRow = Boolean((isUnread && onMarkRead) || onDelete);
 
   return (
     <TouchableOpacity
       style={[styles.card, isUnread && styles.cardUnread]}
       onPress={() => onPress(item)}
       disabled={disabled}
-      activeOpacity={0.85}
+      activeOpacity={0.88}
       accessibilityRole="button"
       accessibilityLabel={item?.title ?? 'Thông báo'}
     >
-      <View style={[styles.iconBox, { backgroundColor: isUnread ? palette.iconBg : colors.stone }]}>
-        {renderTypeIcon(item?.type, isUnread ? palette.iconColor : colors.ink)}
+      <View
+        style={[
+          styles.iconBox,
+          { backgroundColor: isUnread ? palette.iconBg : colors.surfaceLow },
+        ]}
+      >
+        {renderTypeIcon(item?.type, isUnread ? palette.iconColor : colors.muted)}
       </View>
 
       <View style={styles.content}>
         <View style={styles.topRow}>
-          <Text style={[styles.title, isUnread ? styles.titleUnread : styles.titleRead]} numberOfLines={2}>
+          <Text
+            style={[styles.title, isUnread ? styles.titleUnread : styles.titleRead]}
+            numberOfLines={2}
+          >
             {item?.title ?? 'Thông báo mới'}
           </Text>
           {isUnread ? <View style={styles.unreadDot} /> : null}
@@ -95,7 +133,10 @@ export function NotificationItem({ item, onPress, disabled = false }: Notificati
         <View style={styles.footerRow}>
           <View style={styles.metaLeft}>
             <View style={[styles.typeTag, { backgroundColor: palette.tagBg }]}>
-              <Text style={[styles.typeTagText, { color: palette.tagText }]} numberOfLines={1}>
+              <Text
+                style={[styles.typeTagText, { color: palette.tagText }]}
+                numberOfLines={1}
+              >
                 {meta.label}
               </Text>
             </View>
@@ -105,14 +146,50 @@ export function NotificationItem({ item, onPress, disabled = false }: Notificati
           </View>
 
           {target && meta.actionHint ? (
-            <View style={styles.actionRow}>
-              <Text style={styles.actionText} numberOfLines={1}>
+            <View style={styles.actionHintRow}>
+              <Text style={styles.actionHintText} numberOfLines={1}>
                 {meta.actionHint}
               </Text>
-              <ChevronRight size={14} color={colors.muted} strokeWidth={1.5} />
+              <ChevronRight size={14} color={colors.primary} strokeWidth={1.8} />
             </View>
           ) : null}
         </View>
+
+        {showActionRow ? (
+          <View style={styles.controlsRow}>
+            {isUnread && onMarkRead ? (
+              <TouchableOpacity
+                style={styles.controlBtnRead}
+                onPress={() => onMarkRead(item)}
+                disabled={disabled}
+                activeOpacity={0.75}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel="Đánh dấu đã đọc"
+              >
+                <Check size={14} color={colors.primary} strokeWidth={2.2} />
+                <Text style={styles.controlReadText}>Đánh dấu đã đọc</Text>
+              </TouchableOpacity>
+            ) : (
+              <View />
+            )}
+
+            {onDelete ? (
+              <TouchableOpacity
+                style={styles.controlBtnDelete}
+                onPress={() => onDelete(item)}
+                disabled={disabled}
+                activeOpacity={0.75}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel="Xóa thông báo"
+              >
+                <Trash2 size={14} color={colors.dangerStrong} strokeWidth={1.9} />
+                <Text style={styles.controlDeleteText}>Xóa</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -125,19 +202,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
     minHeight: 56,
   },
   cardUnread: {
-    borderColor: colors.hairline,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.vermilion,
+    borderColor: colors.primaryContainer,
+    borderLeftWidth: 3.5,
+    borderLeftColor: colors.primary,
   },
   iconBox: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -155,7 +232,7 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     lineHeight: 20,
     color: colors.ink,
   },
@@ -169,14 +246,14 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     marginTop: 6,
     flexShrink: 0,
   },
   message: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.muted,
   },
   footerRow: {
@@ -194,8 +271,8 @@ const styles = StyleSheet.create({
   },
   typeTag: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
+    paddingVertical: 3,
+    borderRadius: radius.full,
   },
   typeTagText: {
     fontFamily: fontFamily.sansSemiBold,
@@ -205,21 +282,58 @@ const styles = StyleSheet.create({
   timeText: {
     fontFamily: fontFamily.sansRegular,
     fontSize: 12,
-    color: colors.muted,
+    color: colors.subtle,
     flexShrink: 1,
   },
-  actionRow: {
+  actionHintRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
     flexShrink: 0,
   },
-  actionText: {
-    fontFamily: fontFamily.sansMedium,
+  actionHintText: {
+    fontFamily: fontFamily.sansSemiBold,
     fontSize: 12,
-    color: colors.muted,
+    color: colors.primary,
+  },
+  controlsRow: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: layout.borderWidth,
+    borderTopColor: colors.hairline,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  controlBtnRead: {
+    minHeight: 32,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceLow,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  controlReadText: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 12,
+    color: colors.primary,
+  },
+  controlBtnDelete: {
+    minHeight: 32,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.dangerSoft,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  controlDeleteText: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 12,
+    color: colors.dangerStrong,
   },
 });
 
 export default NotificationItem;
-

@@ -176,6 +176,7 @@ function SellerOverviewScreenContent() {
   const [activeTab, setActiveTab] = useState<SellerTab>('products');
   const [productStatus, setProductStatus] = useState<SellerProductStatusFilter>('ALL');
   const [auctionStatus, setAuctionStatus] = useState<SellerAuctionStatusFilter>('ALL');
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   const { categoryMap } = useCategoriesQuery();
 
@@ -204,11 +205,12 @@ function SellerOverviewScreenContent() {
 
   const handleRefresh = useCallback(() => {
     if (!isSeller) return;
-    if (activeTab === 'products') {
-      void refetchProducts();
-    } else {
-      void refetchAuctions();
-    }
+    setIsManualRefreshing(true);
+    const task =
+      activeTab === 'products' ? refetchProducts() : refetchAuctions();
+    void task.finally(() => {
+      setIsManualRefreshing(false);
+    });
   }, [activeTab, isSeller, refetchAuctions, refetchProducts]);
 
   const handlePressProduct = useCallback(
@@ -284,7 +286,7 @@ function SellerOverviewScreenContent() {
     }
     return (
       <View style={styles.footerLoading}>
-        <ActivityIndicator size="small" color={colors.vermilion} />
+        <ActivityIndicator size="small" color={colors.primary} />
         <Text style={styles.footerLoadingText}>
           {isProductsTab ? 'Đang tải thêm sản phẩm...' : 'Đang tải thêm phiên đấu giá...'}
         </Text>
@@ -294,10 +296,10 @@ function SellerOverviewScreenContent() {
 
   const refreshControl = (
     <RefreshControl
-      refreshing={activeQuery.isRefetching && !activeQuery.isFetchingNextPage}
+      refreshing={isManualRefreshing}
       onRefresh={handleRefresh}
-      tintColor={colors.vermilion}
-      colors={[colors.vermilion]}
+      tintColor={colors.primary}
+      colors={[colors.primary]}
     />
   );
 
@@ -315,8 +317,8 @@ function SellerOverviewScreenContent() {
           >
             <Package
               size={15}
-              color={isProductsTab ? colors.vermilion : colors.muted}
-              strokeWidth={1.5}
+              color={isProductsTab ? colors.primary : colors.muted}
+              strokeWidth={1.8}
             />
             <Text
               style={[styles.tabLabel, isProductsTab && styles.tabLabelActive]}
@@ -335,8 +337,8 @@ function SellerOverviewScreenContent() {
           >
             <Gavel
               size={15}
-              color={!isProductsTab ? colors.vermilion : colors.muted}
-              strokeWidth={1.5}
+              color={!isProductsTab ? colors.primary : colors.muted}
+              strokeWidth={1.8}
             />
             <Text
               style={[styles.tabLabel, !isProductsTab && styles.tabLabelActive]}
@@ -493,7 +495,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     borderRadius: radius.md,
@@ -511,7 +513,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabButtonActive: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surface,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.primaryContainer,
   },
   tabLabel: {
     fontFamily: fontFamily.sansMedium,
@@ -520,7 +524,7 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     fontFamily: fontFamily.sansSemiBold,
-    color: colors.vermilion,
+    color: colors.primary,
   },
   chipsRow: {
     gap: spacing.sm,
@@ -529,16 +533,16 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: 36,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipActive: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipText: {
     fontFamily: fontFamily.sansMedium,
@@ -617,7 +621,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.md,
     alignItems: 'center',
@@ -627,7 +631,7 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: radius.md,
     overflow: 'hidden',
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     flexShrink: 0,
