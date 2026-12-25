@@ -369,7 +369,7 @@ function SellerOverviewScreenContent() {
               <Text style={styles.summaryCount}>{activeQuery.total}</Text>{' '}
               {isProductsTab ? 'sản phẩm' : 'phiên đấu giá'}
             </Text>
-            <Text style={styles.readOnlyCaption}>Chế độ chỉ xem</Text>
+            <Text style={styles.readOnlyCaption}>Tạo/sửa trên cổng Web</Text>
           </View>
         ) : null}
       </View>
