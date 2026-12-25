@@ -160,7 +160,7 @@ function PaymentReturnScreenContent() {
       <View style={styles.centerContainer}>
         <View style={styles.card}>
           <View style={[styles.iconBox, styles.iconBoxNeutral]}>
-            <ActivityIndicator size="small" color={colors.ink} />
+            <ActivityIndicator size="small" color={colors.primary} />
           </View>
           <Text style={styles.title}>Đang xác minh chữ ký VNPay...</Text>
           <Text style={styles.subtitle}>
@@ -207,9 +207,9 @@ function PaymentReturnScreenContent() {
         <View style={styles.card}>
           <View style={[styles.iconBox, styles.iconBoxError]}>
             {isSecurityOrConfigAlert ? (
-              <ShieldAlert size={28} color={colors.vermilion} strokeWidth={1.5} />
+              <ShieldAlert size={28} color={colors.dangerStrong} strokeWidth={1.7} />
             ) : (
-              <XCircle size={28} color={colors.vermilion} strokeWidth={1.5} />
+              <XCircle size={28} color={colors.dangerStrong} strokeWidth={1.7} />
             )}
           </View>
 
@@ -245,7 +245,7 @@ function PaymentReturnScreenContent() {
       <ScrollView contentContainerStyle={styles.scrollCenter}>
         <View style={styles.card}>
           <View style={[styles.iconBox, styles.iconBoxSuccess]}>
-            <CheckCircle2 size={28} color={colors.emerald} strokeWidth={1.5} />
+            <CheckCircle2 size={28} color={colors.emeraldStrong} strokeWidth={1.7} />
           </View>
 
           <View style={styles.badgeRow}>
@@ -293,7 +293,7 @@ function PaymentReturnScreenContent() {
       <ScrollView contentContainerStyle={styles.scrollCenter}>
         <View style={styles.card}>
           <View style={[styles.iconBox, styles.iconBoxError]}>
-            <XCircle size={28} color={colors.vermilion} strokeWidth={1.5} />
+            <XCircle size={28} color={colors.dangerStrong} strokeWidth={1.7} />
           </View>
 
           <Text style={styles.title}>Thanh toán chưa hoàn tất</Text>
@@ -327,7 +327,7 @@ function PaymentReturnScreenContent() {
     <ScrollView contentContainerStyle={styles.scrollCenter}>
       <View style={styles.card}>
         <View style={[styles.iconBox, styles.iconBoxPending]}>
-          <Clock size={28} color={colors.amber} strokeWidth={1.5} />
+          <Clock size={28} color={colors.amberStrong} strokeWidth={1.7} />
         </View>
 
         <View style={styles.badgeRow}>
@@ -369,7 +369,7 @@ function PaymentReturnScreenContent() {
 
             {orderQuery.isFetching ? (
               <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" color={colors.vermilion} />
+                <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={styles.loadingText}>Đang đồng bộ trạng thái đơn...</Text>
               </View>
             ) : orderQuery.isError ? (
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.xxl,
     alignItems: 'center',
     gap: spacing.md,
@@ -468,13 +468,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBoxNeutral: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
   },
   iconBoxSuccess: {
     backgroundColor: colors.emeraldSoft,
   },
   iconBoxError: {
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
   },
   iconBoxPending: {
     backgroundColor: colors.amberSoft,
@@ -495,19 +495,21 @@ const styles = StyleSheet.create({
   codePillSuccessText: {
     fontFamily: fontFamily.monoSemiBold,
     fontSize: 11,
-    color: colors.emerald,
+    color: colors.emeraldStrong,
     fontVariant: ['tabular-nums'],
   },
   codePillError: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
     borderRadius: radius.sm,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.dangerBorder,
   },
   codePillErrorText: {
     fontFamily: fontFamily.monoSemiBold,
     fontSize: 11,
-    color: colors.vermilion,
+    color: colors.dangerStrong,
     fontVariant: ['tabular-nums'],
   },
   title: {
@@ -552,7 +554,7 @@ const styles = StyleSheet.create({
   infoAmountEmerald: {
     fontFamily: fontFamily.monoBold,
     fontSize: 14,
-    color: colors.emerald,
+    color: colors.emeraldStrong,
     fontVariant: ['tabular-nums'],
   },
   loadingRow: {
@@ -568,7 +570,7 @@ const styles = StyleSheet.create({
   errorInlineText: {
     fontFamily: fontFamily.sansRegular,
     fontSize: 12,
-    color: colors.vermilion,
+    color: colors.dangerStrong,
   },
   actions: {
     width: '100%',
@@ -577,7 +579,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     minHeight: 48,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -590,7 +592,7 @@ const styles = StyleSheet.create({
   },
   checkButton: {
     minHeight: 48,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.primary,
     borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',

@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { Order } from '../../../api/order.api';
 import { AppImage, StatusBadge } from '../../../components';
 import { formatVnd } from '../../../lib/money';
+import { formatLocalTime } from '../../../lib/time';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { formatShortAuctionCode } from '../../auctions/utils/auctionHelper';
 import {
@@ -21,12 +22,13 @@ export function OrderCard({ order, currentUserId, onPress }: OrderCardProps) {
   const isBuyer = isOrderBuyer(order, currentUserId);
   const roleLabel = getOrderRoleLabel(order, currentUserId);
   const showPayCta = isBuyer && order?.status === 'PENDING_PAYMENT';
+  const createdAtLabel = order?.createdAt ? formatLocalTime(order.createdAt) : null;
 
   return (
     <TouchableOpacity
       style={styles.card}
       onPress={() => onPress(order)}
-      activeOpacity={0.85}
+      activeOpacity={0.88}
       accessibilityRole="button"
       accessibilityLabel={`Đơn hàng ${formatShortOrderCode(order?.id)}`}
     >
@@ -68,7 +70,15 @@ export function OrderCard({ order, currentUserId, onPress }: OrderCardProps) {
           <Text style={styles.subtext} numberOfLines={1}>
             Phiên {formatShortAuctionCode(order?.auctionId)}
           </Text>
-          <Text style={styles.amount} numberOfLines={1}>
+          {createdAtLabel ? (
+            <Text style={styles.dateText} numberOfLines={1}>
+              Tạo lúc {createdAtLabel}
+            </Text>
+          ) : null}
+          <Text
+            style={[styles.amount, order?.status === 'PENDING_PAYMENT' && styles.amountPending]}
+            numberOfLines={1}
+          >
             {formatVnd(order?.totalAmount)}
           </Text>
         </View>
@@ -90,7 +100,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -114,11 +124,11 @@ const styles = StyleSheet.create({
   },
   rolePill: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
+    paddingVertical: 3,
+    borderRadius: radius.full,
   },
   rolePillBuyer: {
-    backgroundColor: colors.inkSoft,
+    backgroundColor: colors.primaryContainer,
   },
   rolePillSeller: {
     backgroundColor: colors.amberSoft,
@@ -128,10 +138,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   rolePillBuyerText: {
-    color: colors.ink,
+    color: colors.onPrimaryContainer,
   },
   rolePillSellerText: {
-    color: colors.amber,
+    color: colors.amberStrong,
   },
   bodyRow: {
     flexDirection: 'row',
@@ -139,11 +149,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   thumbWrap: {
-    width: 64,
-    height: 64,
+    width: 68,
+    height: 68,
     borderRadius: radius.md,
     overflow: 'hidden',
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     flexShrink: 0,
@@ -158,8 +168,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
     color: colors.ink,
   },
   subtext: {
@@ -167,12 +177,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.muted,
   },
+  dateText: {
+    fontFamily: fontFamily.sansRegular,
+    fontSize: 12,
+    color: colors.subtle,
+  },
   amount: {
     fontFamily: fontFamily.monoBold,
     fontSize: 16,
     color: colors.ink,
     fontVariant: ['tabular-nums'],
     marginTop: 2,
+  },
+  amountPending: {
+    color: colors.primary,
   },
   ctaWrap: {
     paddingTop: spacing.md,
@@ -182,7 +200,7 @@ const styles = StyleSheet.create({
   ctaButton: {
     minHeight: layout.minTouchTarget,
     borderRadius: radius.md,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -194,4 +212,3 @@ const styles = StyleSheet.create({
 });
 
 export default OrderCard;
-

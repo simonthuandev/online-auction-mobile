@@ -1,4 +1,4 @@
-import type { Payment } from '../../../api/payment.api';
+import type { Payment, PaymentMethod } from '../../../api/payment.api';
 
 const SAFE_HTTP_URL_REGEX = /^https?:\/\/[^\s]+$/i;
 const UUID_EXACT_REGEX =
@@ -15,10 +15,49 @@ export function isSafeHttpUrl(url: string | null | undefined): boolean {
 }
 
 /**
- * Returns true when an order has a PENDING payment with a valid VNPay checkout URL.
+ * Resolves the authoritative payment method (`VNPAY` or `COD`).
+ * Prefers `payment.paymentMethod` from backend contract before falling back to `paymentUrl`.
+ * Returns `null` when undetermined so a VNPay attempt missing a URL is never mislabeled as COD.
+ */
+export function resolvePaymentMethod(
+  payment: Payment | null | undefined
+): PaymentMethod | null {
+  if (!payment) return null;
+  if (payment.paymentMethod === 'VNPAY' || payment.paymentMethod === 'COD') {
+    return payment.paymentMethod;
+  }
+  if (isSafeHttpUrl(payment.paymentUrl)) {
+    return 'VNPAY';
+  }
+  return null;
+}
+
+/**
+ * Checks whether a payment attempt is expired either by backend status or `expiresAt`.
+ */
+export function isPaymentExpired(payment: Payment | null | undefined): boolean {
+  if (!payment) return false;
+  if (payment.status === 'EXPIRED') return true;
+  if (payment.status === 'PENDING' && payment.expiresAt) {
+    const expiryMs = new Date(payment.expiresAt).getTime();
+    if (!Number.isNaN(expiryMs) && expiryMs <= Date.now()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true when an order has an unexpired PENDING VNPay payment with a valid checkout URL.
  */
 export function hasPendingVnpayUrl(payment: Payment | null | undefined): boolean {
-  return Boolean(payment && payment.status === 'PENDING' && isSafeHttpUrl(payment.paymentUrl));
+  return Boolean(
+    payment &&
+      payment.status === 'PENDING' &&
+      !isPaymentExpired(payment) &&
+      resolvePaymentMethod(payment) === 'VNPAY' &&
+      isSafeHttpUrl(payment.paymentUrl)
+  );
 }
 
 /**
