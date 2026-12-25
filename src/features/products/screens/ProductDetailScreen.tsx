@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -10,16 +10,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
-import { Gavel, PackageX } from 'lucide-react-native';
+import { Gavel, PackageX, ShieldCheck } from 'lucide-react-native';
 import {
   EmptyState,
   ErrorBoundary,
   ErrorState,
+  MarkdownText,
+  SellerInfoCard,
   Skeleton,
   StatusBadge,
 } from '../../../components';
 import type { AppNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { colors, fontFamily, layout, radius, spacing, typography } from '../../../theme';
+import { AppraisalViewerCard } from '../components/AppraisalViewerCard';
 import { ProductImageCarousel } from '../components/ProductImageCarousel';
 import { useCategoriesQuery, useProductDetailQuery } from '../hooks/useProducts';
 import {
@@ -30,22 +33,23 @@ import {
   resolveProductCategoryName,
 } from '../utils/productHelper';
 
+type DetailTab = 'details' | 'appraisal';
+
 function ProductDetailSkeleton() {
   return (
     <View style={styles.skeletonWrap}>
       <Skeleton height={260} borderRadius={0} />
       <View style={styles.skeletonSection}>
         <View style={styles.skeletonBadgeRow}>
-          <Skeleton width={88} height={22} borderRadius={radius.sm} />
-          <Skeleton width={70} height={22} borderRadius={radius.sm} />
-          <Skeleton width={84} height={22} borderRadius={radius.sm} />
+          <Skeleton width={88} height={24} borderRadius={radius.full} />
+          <Skeleton width={70} height={24} borderRadius={radius.full} />
+          <Skeleton width={84} height={24} borderRadius={radius.full} />
         </View>
-        <Skeleton width="90%" height={22} />
+        <Skeleton width="90%" height={24} />
         <Skeleton width="65%" height={20} />
       </View>
       <View style={styles.skeletonCard}>
         <Skeleton width="45%" height={18} />
-        <Skeleton width="100%" height={16} />
         <Skeleton width="100%" height={16} />
         <Skeleton width="100%" height={16} />
         <Skeleton width="85%" height={48} />
@@ -59,12 +63,14 @@ function ProductDetailScreenContent() {
   const navigation = useNavigation<AppNavigationProp>();
   const productId = route.params?.productId;
 
+  const [activeTab, setActiveTab] = useState<DetailTab>('details');
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
   const {
     data: product,
     isLoading,
     isError,
     error,
-    isRefetching,
     refetch,
   } = useProductDetailQuery(productId);
   const { categoryMap } = useCategoriesQuery();
@@ -75,12 +81,36 @@ function ProductDetailScreenContent() {
     [categoryMap, product]
   );
 
+  const specifications = useMemo(
+    () => (Array.isArray(product?.specifications) ? product.specifications : []),
+    [product]
+  );
+  const hasAppraisal = Boolean(product?.appraisal?.documentUrl?.trim());
+  const effectiveTab: DetailTab = hasAppraisal ? activeTab : 'details';
+
+  const handleRefresh = useCallback(() => {
+    setIsManualRefreshing(true);
+    void refetch().finally(() => {
+      setIsManualRefreshing(false);
+    });
+  }, [refetch]);
+
+  const handleViewStore = useCallback(
+    (sellerId: string, sellerName: string) => {
+      navigation.navigate('MainTabs', {
+        screen: 'Explore',
+        params: { sellerId, sellerName },
+      });
+    },
+    [navigation]
+  );
+
   // Missing productId or 404 Not Found
   if (!productId?.trim() || error?.status === 404) {
     return (
       <View style={styles.centerContainer}>
         <EmptyState
-          icon={<PackageX size={24} color={colors.muted} strokeWidth={1.5} />}
+          icon={<PackageX size={24} color={colors.muted} strokeWidth={1.6} />}
           title="Không tìm thấy sản phẩm"
           description="Sản phẩm này không tồn tại hoặc đã bị gỡ khỏi hệ thống."
           actionLabel="Quay lại"
@@ -112,17 +142,11 @@ function ProductDetailScreenContent() {
         <ErrorState
           title="Không thể tải chi tiết sản phẩm"
           message={error?.message}
-          onRetry={() => {
-            void refetch();
-          }}
+          onRetry={handleRefresh}
         />
       </View>
     );
   }
-
-  const descriptionText = product?.description?.trim()
-    ? product.description.trim()
-    : 'Chưa có mô tả chi tiết cho sản phẩm này.';
 
   return (
     <View style={styles.container}>
@@ -132,19 +156,28 @@ function ProductDetailScreenContent() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => {
-              void refetch();
-            }}
-            tintColor={colors.vermilion}
-            colors={[colors.vermilion]}
+            refreshing={isManualRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
-        {/* Swipeable Image Gallery */}
-        <ProductImageCarousel images={orderedImages} />
+        {/* Swipeable Image Gallery with solid overlay badges */}
+        <View style={styles.galleryWrap}>
+          <ProductImageCarousel images={orderedImages} />
+          <View style={styles.galleryBadgeLeft}>
+            <StatusBadge domain="product" value={product?.status} variant="solid" />
+          </View>
+          {hasAppraisal ? (
+            <View style={styles.galleryBadgeRight}>
+              <ShieldCheck size={13} color={colors.white} strokeWidth={2.2} />
+              <Text style={styles.galleryAppraisalText}>Đã thẩm định</Text>
+            </View>
+          ) : null}
+        </View>
 
-        {/* Title & Status Badges */}
+        {/* Title & Metadata Card */}
         <View style={styles.titleSection}>
           <View style={styles.badgeRow}>
             <View style={styles.categoryTag}>
@@ -153,46 +186,139 @@ function ProductDetailScreenContent() {
               </Text>
             </View>
             <StatusBadge domain="condition" value={product?.condition} />
-            <StatusBadge domain="product" value={product?.status} />
+            <Text style={styles.codeBadge}>{formatShortProductId(product?.id)}</Text>
           </View>
 
           <Text style={styles.title}>{product?.title ?? 'Chưa có tiêu đề'}</Text>
         </View>
 
-        {/* Product Specifications & Description Card */}
+        {/* Public Seller Profile Card */}
+        {product?.sellerId ? (
+          <View style={styles.sectionWrap}>
+            <SellerInfoCard
+              sellerId={product.sellerId}
+              onViewStore={handleViewStore}
+            />
+          </View>
+        ) : null}
+
+        {/* Description, Specs & Optional Appraisal Section */}
         <View style={styles.detailCard}>
-          <Text style={styles.cardHeading}>Thông tin sản phẩm</Text>
+          {hasAppraisal ? (
+            <View style={styles.tabBar} accessibilityRole="tablist">
+              <TouchableOpacity
+                style={[
+                  styles.tabBtn,
+                  effectiveTab === 'details' && styles.tabBtnActive,
+                ]}
+                onPress={() => setActiveTab('details')}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: effectiveTab === 'details' }}
+              >
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    effectiveTab === 'details' && styles.tabLabelActive,
+                  ]}
+                >
+                  Mô tả & Thông số
+                </Text>
+              </TouchableOpacity>
 
-          <View style={styles.specTable}>
-            <View style={styles.specRow}>
-              <Text style={styles.specLabel}>Danh mục</Text>
-              <Text style={styles.specValue} numberOfLines={1}>
-                {categoryName}
-              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.tabBtn,
+                  effectiveTab === 'appraisal' && styles.tabBtnActive,
+                ]}
+                onPress={() => setActiveTab('appraisal')}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: effectiveTab === 'appraisal' }}
+              >
+                <ShieldCheck
+                  size={14}
+                  color={
+                    effectiveTab === 'appraisal'
+                      ? colors.white
+                      : colors.emeraldStrong
+                  }
+                  strokeWidth={2}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    effectiveTab === 'appraisal' && styles.tabLabelActive,
+                  ]}
+                >
+                  Biên bản thẩm định
+                </Text>
+              </TouchableOpacity>
             </View>
+          ) : (
+            <Text style={styles.cardHeading}>Thông tin & Mô tả chi tiết</Text>
+          )}
 
-            <View style={styles.specRow}>
-              <Text style={styles.specLabel}>Tình trạng</Text>
-              <Text style={styles.specValue}>
-                {getConditionLabel(product?.condition)}
-              </Text>
+          {effectiveTab === 'appraisal' && hasAppraisal ? (
+            <View style={styles.appraisalWrap}>
+              <AppraisalViewerCard appraisal={product?.appraisal} />
             </View>
+          ) : (
+            <>
+              {/* Base Product Specs */}
+              <View style={styles.specTable}>
+                <View style={styles.specRow}>
+                  <Text style={styles.specLabel}>Danh mục</Text>
+                  <Text style={styles.specValue} numberOfLines={1}>
+                    {categoryName}
+                  </Text>
+                </View>
 
-            <View style={styles.specRow}>
-              <Text style={styles.specLabel}>Trạng thái</Text>
-              <StatusBadge domain="product" value={product?.status} />
-            </View>
+                <View style={[styles.specRow, styles.specRowAlt]}>
+                  <Text style={styles.specLabel}>Tình trạng</Text>
+                  <Text style={styles.specValue}>
+                    {getConditionLabel(product?.condition)}
+                  </Text>
+                </View>
 
-            <View style={styles.specRow}>
-              <Text style={styles.specLabel}>Mã sản phẩm</Text>
-              <Text style={styles.monoValue}>{formatShortProductId(product?.id)}</Text>
-            </View>
-          </View>
+                <View style={styles.specRow}>
+                  <Text style={styles.specLabel}>Trạng thái</Text>
+                  <StatusBadge domain="product" value={product?.status} />
+                </View>
 
-          <View style={styles.descriptionBlock}>
-            <Text style={styles.descriptionTitle}>Mô tả chi tiết</Text>
-            <Text style={styles.descriptionBody}>{descriptionText}</Text>
-          </View>
+                <View style={[styles.specRow, styles.specRowAlt]}>
+                  <Text style={styles.specLabel}>Mã sản phẩm</Text>
+                  <Text style={styles.monoValue}>
+                    {formatShortProductId(product?.id)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Dynamic Technical Specifications from DB */}
+              {specifications.length > 0 ? (
+                <View style={styles.techSpecsBlock}>
+                  <Text style={styles.sectionSubheading}>Thông số chi tiết</Text>
+                  <View style={styles.specTable}>
+                    {specifications.map((spec, idx) => (
+                      <View
+                        key={`${spec.label}-${idx}`}
+                        style={[styles.specRow, idx % 2 === 1 && styles.specRowAlt]}
+                      >
+                        <Text style={styles.specLabel}>{spec.label}</Text>
+                        <Text style={styles.specValue}>{spec.value}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+
+              {/* Rich Markdown Description */}
+              <View style={styles.descriptionBlock}>
+                <Text style={styles.sectionSubheading}>Mô tả chi tiết</Text>
+                <MarkdownText content={product?.description} />
+              </View>
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -212,7 +338,7 @@ function ProductDetailScreenContent() {
             activeOpacity={0.85}
             accessibilityRole="button"
           >
-            <Gavel size={16} color={colors.white} strokeWidth={1.5} />
+            <Gavel size={16} color={colors.white} strokeWidth={1.8} />
             <Text style={styles.ctaButtonText}>Xem phiên đấu giá</Text>
           </TouchableOpacity>
         </View>
@@ -244,13 +370,39 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: spacing.xxl,
+    gap: spacing.md,
+  },
+  galleryWrap: {
+    position: 'relative',
+  },
+  galleryBadgeLeft: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.md,
+  },
+  galleryBadgeRight: {
+    position: 'absolute',
+    top: spacing.md,
+    right: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.emeraldStrong,
+  },
+  galleryAppraisalText: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 12,
+    color: colors.white,
   },
   titleSection: {
     backgroundColor: colors.surface,
     borderBottomWidth: layout.borderWidth,
     borderBottomColor: colors.hairline,
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -259,57 +411,105 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   categoryTag: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-    backgroundColor: colors.stone,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
   },
   categoryTagText: {
     fontFamily: fontFamily.sansMedium,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
     color: colors.ink,
+  },
+  codeBadge: {
+    fontFamily: fontFamily.monoMedium,
+    fontSize: 12,
+    color: colors.subtle,
+    fontVariant: ['tabular-nums'],
   },
   title: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 18,
-    lineHeight: 25,
+    fontSize: 20,
+    lineHeight: 27,
     letterSpacing: -0.3,
     color: colors.ink,
   },
+  sectionWrap: {
+    paddingHorizontal: spacing.lg,
+  },
   detailCard: {
     marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
+    gap: spacing.md,
   },
   cardHeading: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 16,
+    fontSize: 17,
     color: colors.ink,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
     borderBottomWidth: layout.borderWidth,
     borderBottomColor: colors.hairline,
+  },
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radius.md,
+    padding: 4,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  tabBtnActive: {
+    backgroundColor: colors.primary,
+  },
+  tabLabel: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 13,
+    color: colors.muted,
+  },
+  tabLabelActive: {
+    color: colors.white,
+  },
+  appraisalWrap: {
+    paddingTop: spacing.xs,
   },
   specTable: {
-    marginTop: spacing.xs,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+    overflow: 'hidden',
   },
   specRow: {
-    paddingVertical: spacing.md,
-    borderBottomWidth: layout.borderWidth,
-    borderBottomColor: colors.hairline,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
   },
+  specRowAlt: {
+    backgroundColor: colors.surfaceLow,
+  },
   specLabel: {
     fontFamily: fontFamily.sansRegular,
     fontSize: 14,
     color: colors.muted,
+    flexShrink: 0,
   },
   specValue: {
     flex: 1,
@@ -324,25 +524,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.ink,
   },
-  descriptionBlock: {
-    marginTop: spacing.lg,
+  techSpecsBlock: {
     gap: spacing.sm,
+    marginTop: spacing.xs,
   },
-  descriptionTitle: {
-    fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
+  descriptionBlock: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  sectionSubheading: {
+    fontFamily: fontFamily.sansBold,
+    fontSize: 15,
     color: colors.ink,
-  },
-  descriptionBody: {
-    fontFamily: fontFamily.sansRegular,
-    fontSize: 14,
-    lineHeight: 22,
-    color: colors.muted,
   },
   bottomBarSafe: {
     backgroundColor: colors.surface,
     borderTopWidth: layout.borderWidth,
-    borderTopColor: colors.ink,
+    borderTopColor: colors.hairline,
   },
   bottomBar: {
     paddingHorizontal: spacing.lg,
@@ -365,7 +563,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -397,7 +595,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     gap: spacing.md,
   },
 });

@@ -8,12 +8,16 @@ export type ProductPage = components['schemas']['ProductPage'];
 export type ProductStatus = Product['status'];
 export type ProductCondition = Product['condition'];
 export type ProductImage = Product['images'][number];
+export type ProductSpecification = components['schemas']['ProductSpecification'];
+export type ProductAppraisal = components['schemas']['ProductAppraisal'];
 
 export type GetCategoriesParams =
   operations['product_get__api_categories']['parameters']['query'];
 
 export type GetProductsParams =
   operations['product_get__api_products']['parameters']['query'];
+
+export type ProductSort = NonNullable<GetProductsParams>['sort'];
 
 export type GetSellerProductsParams =
   operations['product_get__api_seller_products']['parameters']['query'];
@@ -47,6 +51,18 @@ async function fetchProductPage(
   if (params?.categoryId?.trim()) cleanParams.categoryId = params.categoryId.trim();
   if (params?.status?.trim()) cleanParams.status = params.status.trim();
   if (params?.search?.trim()) cleanParams.search = params.search.trim();
+  if (params && 'sellerId' in params && params.sellerId?.trim()) {
+    cleanParams.sellerId = params.sellerId.trim();
+  }
+  if (params && 'condition' in params && params.condition) {
+    cleanParams.condition = params.condition;
+  }
+  if (params && 'hasAppraisal' in params && params.hasAppraisal) {
+    cleanParams.hasAppraisal = params.hasAppraisal;
+  }
+  if (params && 'sort' in params && params.sort) {
+    cleanParams.sort = params.sort;
+  }
 
   const response = await apiClient.get<ProductPage>(endpoint, {
     params: cleanParams,
