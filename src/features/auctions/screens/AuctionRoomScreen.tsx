@@ -24,6 +24,8 @@ import {
   EmptyState,
   ErrorBoundary,
   ErrorState,
+  MarkdownText,
+  SellerInfoCard,
   Skeleton,
   StatusBadge,
 } from '../../../components';
@@ -32,6 +34,7 @@ import { formatLocalTime } from '../../../lib/time';
 import type { AppNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing, typography } from '../../../theme';
+import { AppraisalViewerCard } from '../../products/components/AppraisalViewerCard';
 import { ProductImageCarousel } from '../../products/components/ProductImageCarousel';
 import { useCategoriesQuery, useProductDetailQuery } from '../../products/hooks/useProducts';
 import {
@@ -51,15 +54,17 @@ import {
 } from '../hooks/useAuctions';
 import { formatBidderDisplay, formatShortAuctionCode } from '../utils/auctionHelper';
 
+const MAX_ROOM_SPECS = 4;
+
 function AuctionRoomSkeleton() {
   return (
     <View style={styles.skeletonWrap}>
       <Skeleton height={250} borderRadius={0} />
       <View style={styles.skeletonCard}>
-        <Skeleton width="100%" height={20} />
+        <Skeleton width="100%" height={24} />
         <Skeleton width="85%" height={22} />
-        <Skeleton width="55%" height={30} />
-        <Skeleton width="100%" height={40} />
+        <Skeleton width="55%" height={34} />
+        <Skeleton width="100%" height={48} />
       </View>
       <View style={styles.skeletonCard}>
         <Skeleton width="45%" height={18} />
@@ -77,11 +82,15 @@ function AuctionRoomScreenContent() {
 
   const currentUser = useAppSelector((state) => state.auth.user);
   const [priceFlash, setPriceFlash] = useState(false);
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const auctionQuery = useAuctionDetailQuery(auctionId);
   const bidsQuery = useAuctionBidsInfiniteQuery(auctionId);
   const auction = auctionQuery.data;
+
+  const { refetch: refetchAuction } = auctionQuery;
+  const { refetch: refetchBids } = bidsQuery;
 
   const productQuery = useProductDetailQuery(auction?.productId);
   const { categoryMap } = useCategoriesQuery();
@@ -122,7 +131,6 @@ function AuctionRoomScreenContent() {
     onPriceUpdated: triggerPriceFlash,
   });
 
-  // Determine leading bidder from latest realtime event (if >= REST version) or auction.leadingBidderId / bids[0]
   const leadingBidderId = useMemo(() => {
     if (realtimeLeader && realtimeLeader.version >= (auction?.version ?? 0)) {
       return realtimeLeader.bidderId;
@@ -158,9 +166,26 @@ function AuctionRoomScreenContent() {
     [categoryMap, productQuery.data]
   );
 
-  const handleRefresh = useCallback(() => {
-    void Promise.all([auctionQuery.refetch(), bidsQuery.refetch()]);
-  }, [auctionQuery, bidsQuery]);
+  const productSpecs = useMemo(
+    () =>
+      Array.isArray(productQuery.data?.specifications)
+        ? productQuery.data.specifications
+        : [],
+    [productQuery.data]
+  );
+  const visibleSpecs = productSpecs.slice(0, MAX_ROOM_SPECS);
+  const remainingSpecsCount = Math.max(0, productSpecs.length - MAX_ROOM_SPECS);
+
+  const handleManualRefresh = useCallback(() => {
+    setIsManualRefreshing(true);
+    void Promise.all([refetchAuction(), refetchBids()]).finally(() => {
+      setIsManualRefreshing(false);
+    });
+  }, [refetchAuction, refetchBids]);
+
+  const handleAutoRefresh = useCallback(() => {
+    void Promise.all([refetchAuction(), refetchBids()]);
+  }, [refetchAuction, refetchBids]);
 
   const handleSubmitBid = useCallback(
     async (amount: string, idempotencyKey: string) => {
@@ -174,12 +199,28 @@ function AuctionRoomScreenContent() {
     navigation.navigate('Auth', { screen: 'Login' });
   }, [navigation]);
 
+  const handleViewStore = useCallback(
+    (sellerId: string, sellerName: string) => {
+      navigation.navigate('MainTabs', {
+        screen: 'Explore',
+        params: { sellerId, sellerName },
+      });
+    },
+    [navigation]
+  );
+
+  const auctionProductId = auction?.productId;
+  const handleGoToProduct = useCallback(() => {
+    if (!auctionProductId) return;
+    navigation.navigate('ProductDetail', { productId: auctionProductId });
+  }, [auctionProductId, navigation]);
+
   // Missing auctionId or 404 Not Found
   if (!auctionId?.trim() || auctionQuery.error?.status === 404) {
     return (
       <View style={styles.centerContainer}>
         <EmptyState
-          icon={<Gavel size={24} color={colors.muted} strokeWidth={1.5} />}
+          icon={<Gavel size={24} color={colors.muted} strokeWidth={1.6} />}
           title="Không tìm thấy phiên đấu giá"
           description="Phiên đấu giá này không tồn tại hoặc đã bị gỡ khỏi hệ thống."
           actionLabel="Quay lại"
@@ -211,7 +252,7 @@ function AuctionRoomScreenContent() {
         <ErrorState
           title="Không thể tải phòng đấu giá"
           message={auctionQuery.error?.message}
-          onRetry={handleRefresh}
+          onRetry={handleManualRefresh}
         />
       </View>
     );
@@ -247,14 +288,14 @@ function AuctionRoomScreenContent() {
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={auctionQuery.isRefetching || bidsQuery.isRefetching}
-            onRefresh={handleRefresh}
-            tintColor={colors.vermilion}
-            colors={[colors.vermilion]}
+            refreshing={isManualRefreshing}
+            onRefresh={handleManualRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
-        {/* Gallery with live status overlay */}
+        {/* Gallery with opaque solid status overlay */}
         <View style={styles.galleryContainer}>
           <ProductImageCarousel images={galleryImages} />
           <View style={styles.galleryBadgeOverlay}>
@@ -264,47 +305,45 @@ function AuctionRoomScreenContent() {
                 <Text style={styles.livePillText}>Đang diễn ra</Text>
               </View>
             ) : (
-              <StatusBadge domain="auction" value={auction.status} />
+              <StatusBadge domain="auction" value={auction.status} variant="solid" />
             )}
           </View>
         </View>
 
         {/* Price & Countdown Cockpit */}
         <View style={[styles.cockpitCard, priceFlash && styles.cockpitCardFlash]}>
-          <View style={styles.countdownRow}>
-            <View style={styles.countdownLabelRow}>
-              <Clock
-                size={15}
-                color={isActive ? colors.vermilion : colors.muted}
-                strokeWidth={1.5}
-              />
-              <Text style={styles.countdownLabel}>
-                {isActive
-                  ? 'Thời gian còn lại'
-                  : isPending
-                    ? 'Mở phiên sau'
-                    : 'Trạng thái phiên'}
-              </Text>
-            </View>
+          {isActive || isPending ? (
+            <View style={styles.countdownBlock}>
+              <View style={styles.countdownLabelRow}>
+                <Clock
+                  size={15}
+                  color={isActive ? colors.dangerStrong : colors.amberStrong}
+                  strokeWidth={1.8}
+                />
+                <Text
+                  style={[
+                    styles.countdownLabel,
+                    isActive
+                      ? styles.countdownLabelActive
+                      : styles.countdownLabelPending,
+                  ]}
+                >
+                  {isActive ? 'Thời gian còn lại' : 'Mở phiên sau'}
+                </Text>
+              </View>
 
-            {isActive ? (
               <CountdownText
-                targetIso={auction.endTime}
-                spaced
-                style={styles.countdownValue}
-                onExpire={handleRefresh}
+                targetIso={isActive ? auction.endTime : auction.startTime}
+                variant="heroBlocks"
+                onExpire={handleAutoRefresh}
               />
-            ) : isPending ? (
-              <CountdownText
-                targetIso={auction.startTime}
-                spaced
-                style={styles.countdownValuePending}
-                onExpire={handleRefresh}
-              />
-            ) : (
+            </View>
+          ) : (
+            <View style={styles.countdownEndedRow}>
+              <Text style={styles.countdownEndedLabel}>Trạng thái phiên</Text>
               <StatusBadge domain="auction" value={auction.status} />
-            )}
-          </View>
+            </View>
+          )}
 
           <Text style={styles.productTitle}>
             {auction.productTitle ?? 'Sản phẩm đấu giá'}
@@ -342,8 +381,8 @@ function AuctionRoomScreenContent() {
             >
               <Trophy
                 size={16}
-                color={wonByCurrentUser ? colors.emerald : colors.muted}
-                strokeWidth={1.5}
+                color={wonByCurrentUser ? colors.emeraldStrong : colors.muted}
+                strokeWidth={1.8}
               />
               <Text
                 style={[
@@ -367,7 +406,7 @@ function AuctionRoomScreenContent() {
           {/* CANCELLED friendly notice */}
           {isCancelled ? (
             <View style={styles.statusBannerWarn}>
-              <AlertTriangle size={16} color={colors.amber} strokeWidth={1.5} />
+              <AlertTriangle size={16} color={colors.amberStrong} strokeWidth={1.8} />
               <Text style={styles.statusBannerWarnText}>
                 Phiên đấu giá bị hủy do không thể giữ sản phẩm hoặc xảy ra xung đột.
               </Text>
@@ -376,13 +415,13 @@ function AuctionRoomScreenContent() {
 
           {/* Price Breakdown Grid */}
           <View style={styles.breakdownGrid}>
-            <View style={styles.breakdownCol}>
+            <View style={styles.breakdownTile}>
               <Text style={styles.breakdownLabel}>Giá khởi điểm</Text>
               <Text style={styles.breakdownValue} numberOfLines={1}>
                 {formatVnd(auction.startingPrice)}
               </Text>
             </View>
-            <View style={styles.breakdownCol}>
+            <View style={styles.breakdownTile}>
               <Text style={styles.breakdownLabel}>Bước giá tối thiểu</Text>
               <Text style={styles.breakdownValue} numberOfLines={1}>
                 {formatVnd(auction.bidIncrement)}
@@ -395,11 +434,16 @@ function AuctionRoomScreenContent() {
             <Text style={styles.metaTimeText}>
               Kết thúc: {formatLocalTime(auction.endTime)}
             </Text>
-            <View style={styles.socketPill}>
+            <View
+              style={[
+                styles.socketPill,
+                isSubscribed && styles.socketPillOnline,
+              ]}
+            >
               <Wifi
                 size={12}
-                color={isSubscribed ? colors.emerald : colors.muted}
-                strokeWidth={1.5}
+                color={isSubscribed ? colors.emeraldStrong : colors.muted}
+                strokeWidth={1.8}
               />
               <Text
                 style={[
@@ -413,51 +457,111 @@ function AuctionRoomScreenContent() {
           </View>
         </View>
 
-        {/* Product Info Card (Real backend fields only) */}
+        {/* Seller Info Card */}
+        {auction.sellerId ? (
+          <View style={styles.sectionPad}>
+            <SellerInfoCard
+              sellerId={auction.sellerId}
+              onViewStore={handleViewStore}
+              compact
+            />
+          </View>
+        ) : null}
+
+        {/* Product Summary Card (compact description, up to 4 specs, optional appraisal preview) */}
         <View style={styles.infoCard}>
           <View style={styles.infoHeaderRow}>
             <Text style={styles.infoHeading}>Thông tin vật phẩm</Text>
             {auction.productId ? (
               <TouchableOpacity
                 style={styles.viewProductBtn}
-                onPress={() =>
-                  navigation.navigate('ProductDetail', { productId: auction.productId })
-                }
+                onPress={handleGoToProduct}
                 activeOpacity={0.75}
               >
-                <Text style={styles.viewProductText}>Chi tiết</Text>
-                <ChevronRight size={14} color={colors.vermilion} strokeWidth={1.5} />
+                <Text style={styles.viewProductText}>Xem chi tiết sản phẩm</Text>
+                <ChevronRight size={14} color={colors.primary} strokeWidth={2} />
               </TouchableOpacity>
             ) : null}
           </View>
 
-          <View style={styles.specRow}>
-            <Text style={styles.specLabel}>Danh mục</Text>
-            <Text style={styles.specValue} numberOfLines={1}>
-              {categoryName}
-            </Text>
+          <View style={styles.specTable}>
+            <View style={styles.specRow}>
+              <Text style={styles.specLabel}>Danh mục</Text>
+              <Text style={styles.specValue} numberOfLines={1}>
+                {categoryName}
+              </Text>
+            </View>
+
+            {productQuery.data?.condition ? (
+              <View style={[styles.specRow, styles.specRowAlt]}>
+                <Text style={styles.specLabel}>Tình trạng</Text>
+                <Text style={styles.specValue}>
+                  {getConditionLabel(productQuery.data.condition)}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={styles.specRow}>
+              <Text style={styles.specLabel}>Mã sản phẩm</Text>
+              <Text style={styles.monoValue}>
+                {formatShortProductId(auction.productId)}
+              </Text>
+            </View>
+
+            <View style={[styles.specRow, styles.specRowAlt]}>
+              <Text style={styles.specLabel}>Thời gian bắt đầu</Text>
+              <Text style={styles.specValue}>{formatLocalTime(auction.startTime)}</Text>
+            </View>
           </View>
 
-          {productQuery.data?.condition ? (
-            <View style={[styles.specRow, styles.specRowBorder]}>
-              <Text style={styles.specLabel}>Tình trạng</Text>
-              <Text style={styles.specValue}>
-                {getConditionLabel(productQuery.data.condition)}
-              </Text>
+          {/* Compact Markdown Description (3 lines max) */}
+          <View style={styles.compactDescBlock}>
+            <Text style={styles.subLabel}>Mô tả tóm tắt</Text>
+            <MarkdownText
+              content={productQuery.data?.description}
+              compact
+              maxLines={3}
+            />
+          </View>
+
+          {/* Up to 4 Technical Specifications */}
+          {visibleSpecs.length > 0 ? (
+            <View style={styles.compactSpecsBlock}>
+              <Text style={styles.subLabel}>Thông số nổi bật</Text>
+              <View style={styles.specTable}>
+                {visibleSpecs.map((spec, idx) => (
+                  <View
+                    key={`${spec.label}-${idx}`}
+                    style={[styles.specRow, idx % 2 === 1 && styles.specRowAlt]}
+                  >
+                    <Text style={styles.specLabel} numberOfLines={1}>
+                      {spec.label}
+                    </Text>
+                    <Text style={styles.specValue} numberOfLines={1}>
+                      {spec.value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              {remainingSpecsCount > 0 ? (
+                <TouchableOpacity
+                  onPress={handleGoToProduct}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.moreSpecsLink}>
+                    Xem thêm {remainingSpecsCount} thông số ở trang chi tiết...
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : null}
 
-          <View style={[styles.specRow, styles.specRowBorder]}>
-            <Text style={styles.specLabel}>Mã sản phẩm</Text>
-            <Text style={styles.monoValue}>
-              {formatShortProductId(auction.productId)}
-            </Text>
-          </View>
-
-          <View style={[styles.specRow, styles.specRowBorder]}>
-            <Text style={styles.specLabel}>Thời gian bắt đầu</Text>
-            <Text style={styles.specValue}>{formatLocalTime(auction.startTime)}</Text>
-          </View>
+          {/* Optional Compact Appraisal Preview */}
+          <AppraisalViewerCard
+            appraisal={productQuery.data?.appraisal}
+            compact
+            onPressDetail={handleGoToProduct}
+          />
         </View>
 
         {/* Bid History Card */}
@@ -510,7 +614,7 @@ const styles = StyleSheet.create({
   headerCode: {
     fontFamily: fontFamily.monoSemiBold,
     fontSize: 12,
-    color: colors.muted,
+    color: colors.subtle,
     fontVariant: ['tabular-nums'],
   },
   scroll: {
@@ -519,6 +623,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     gap: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  sectionPad: {
+    paddingHorizontal: spacing.lg,
   },
   galleryContainer: {
     position: 'relative',
@@ -535,7 +642,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.dangerStrong,
   },
   liveWhiteDot: {
     width: 6,
@@ -553,21 +660,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
   },
   cockpitCardFlash: {
-    borderColor: colors.vermilion,
+    borderColor: colors.primary,
     borderWidth: 2,
   },
-  countdownRow: {
-    flexDirection: 'row',
+  countdownBlock: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: spacing.md,
-    borderBottomWidth: layout.borderWidth,
-    borderBottomColor: colors.hairline,
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
     gap: spacing.sm,
   },
   countdownLabelRow: {
@@ -576,26 +682,32 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   countdownLabel: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 13,
+  },
+  countdownLabelActive: {
+    color: colors.dangerStrong,
+  },
+  countdownLabelPending: {
+    color: colors.amberStrong,
+  },
+  countdownEndedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: spacing.sm,
+    borderBottomWidth: layout.borderWidth,
+    borderBottomColor: colors.hairline,
+  },
+  countdownEndedLabel: {
     fontFamily: fontFamily.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
-  },
-  countdownValue: {
-    fontFamily: fontFamily.monoBold,
-    fontSize: 16,
-    color: colors.vermilion,
-    fontVariant: ['tabular-nums'],
-  },
-  countdownValuePending: {
-    fontFamily: fontFamily.monoBold,
-    fontSize: 15,
-    color: colors.amber,
-    fontVariant: ['tabular-nums'],
   },
   productTitle: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 18,
+    lineHeight: 24,
     letterSpacing: -0.2,
     color: colors.ink,
   },
@@ -610,13 +722,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   priceCaption: {
-    fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 13,
     color: colors.muted,
   },
   currentPrice: {
     ...typography.priceLarge,
-    color: colors.vermilion,
+    color: colors.primary,
   },
   currentPriceNeutral: {
     color: colors.ink,
@@ -625,7 +737,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.emerald,
+    backgroundColor: colors.emeraldStrong,
   },
   leadingPillText: {
     fontFamily: fontFamily.sansSemiBold,
@@ -638,50 +750,55 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
+    borderWidth: layout.borderWidth,
   },
   statusBannerWin: {
     backgroundColor: colors.emeraldSoft,
+    borderColor: colors.emeraldBorder,
   },
   statusBannerNeutral: {
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
+    borderColor: colors.hairline,
   },
   statusBannerText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
     color: colors.ink,
   },
   statusBannerTextWin: {
     fontFamily: fontFamily.sansSemiBold,
-    color: colors.emerald,
+    color: colors.emeraldStrong,
   },
   statusBannerWarn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.amberSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.amberBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
   },
   statusBannerWarnText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
     fontSize: 13,
-    lineHeight: 18,
-    color: colors.amber,
+    lineHeight: 19,
+    color: colors.amberStrong,
   },
   breakdownGrid: {
     flexDirection: 'row',
-    paddingTop: spacing.md,
-    borderTopWidth: layout.borderWidth,
-    borderTopColor: colors.hairline,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
-  breakdownCol: {
+  breakdownTile: {
     flex: 1,
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radius.md,
+    padding: spacing.md,
     gap: 3,
   },
   breakdownLabel: {
@@ -690,7 +807,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   breakdownValue: {
-    fontFamily: fontFamily.monoSemiBold,
+    fontFamily: fontFamily.monoBold,
     fontSize: 14,
     color: colors.ink,
     fontVariant: ['tabular-nums'],
@@ -717,35 +834,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
     borderRadius: radius.full,
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+  },
+  socketPillOnline: {
+    backgroundColor: colors.emeraldSoft,
+    borderColor: colors.emeraldBorder,
   },
   socketPillText: {
-    fontFamily: fontFamily.sansMedium,
+    fontFamily: fontFamily.sansSemiBold,
     fontSize: 11,
     color: colors.muted,
   },
   socketPillTextOnline: {
-    color: colors.emerald,
+    color: colors.emeraldStrong,
   },
   infoCard: {
     marginHorizontal: spacing.lg,
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
+    gap: spacing.md,
   },
   infoHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: spacing.md,
-    borderBottomWidth: layout.borderWidth,
-    borderBottomColor: colors.hairline,
+    gap: spacing.sm,
   },
   infoHeading: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.ink,
   },
   viewProductBtn: {
@@ -756,19 +878,26 @@ const styles = StyleSheet.create({
   },
   viewProductText: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 12,
-    color: colors.vermilion,
+    fontSize: 13,
+    color: colors.primary,
+  },
+  specTable: {
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+    overflow: 'hidden',
   },
   specRow: {
-    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  specRowBorder: {
-    borderTopWidth: layout.borderWidth,
-    borderTopColor: colors.hairline,
+  specRowAlt: {
+    backgroundColor: colors.surfaceLow,
   },
   specLabel: {
     fontFamily: fontFamily.sansRegular,
@@ -778,7 +907,7 @@ const styles = StyleSheet.create({
   specValue: {
     flex: 1,
     textAlign: 'right',
-    fontFamily: fontFamily.sansMedium,
+    fontFamily: fontFamily.sansSemiBold,
     fontSize: 13,
     color: colors.ink,
   },
@@ -787,6 +916,23 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.monoSemiBold,
     fontSize: 13,
     color: colors.ink,
+  },
+  compactDescBlock: {
+    gap: 4,
+  },
+  compactSpecsBlock: {
+    gap: spacing.xs + 2,
+  },
+  subLabel: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  moreSpecsLink: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 13,
+    color: colors.primary,
+    marginTop: 2,
   },
   skeletonWrap: {
     flex: 1,
@@ -798,7 +944,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     gap: spacing.md,
   },
 });

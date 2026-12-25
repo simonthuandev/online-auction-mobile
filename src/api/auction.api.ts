@@ -10,6 +10,8 @@ export type BidPage = components['schemas']['BidPage'];
 export type GetAuctionsParams =
   operations['auction_get__api_auctions']['parameters']['query'];
 
+export type AuctionSort = NonNullable<GetAuctionsParams>['sort'];
+
 export type GetSellerAuctionsParams =
   operations['auction_get__api_seller_auctions']['parameters']['query'];
 
@@ -27,6 +29,15 @@ async function fetchAuctionPage(
   if (params?.search?.trim()) cleanParams.search = params.search.trim();
   if (params && 'categoryId' in params && params.categoryId?.trim()) {
     cleanParams.categoryId = params.categoryId.trim();
+  }
+  if (params && 'minPrice' in params && params.minPrice?.trim()) {
+    cleanParams.minPrice = params.minPrice.trim();
+  }
+  if (params && 'maxPrice' in params && params.maxPrice?.trim()) {
+    cleanParams.maxPrice = params.maxPrice.trim();
+  }
+  if (params && 'sort' in params && params.sort) {
+    cleanParams.sort = params.sort;
   }
 
   const response = await apiClient.get<AuctionPage>(endpoint, {

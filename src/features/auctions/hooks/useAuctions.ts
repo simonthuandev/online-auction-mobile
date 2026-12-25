@@ -14,6 +14,7 @@ import {
   placeBid,
   type Auction,
   type AuctionPage,
+  type AuctionSort,
   type AuctionStatus,
   type Bid,
   type BidPage,
@@ -26,11 +27,15 @@ import { formatVnd } from '../../../lib/money';
 const AUCTIONS_PAGE_SIZE = 15;
 const BIDS_PAGE_SIZE = 20;
 
-export type AuctionTabStatus = Extract<AuctionStatus, 'ACTIVE' | 'PENDING' | 'ENDED'>;
+export type AuctionTabStatus = 'ALL' | Extract<AuctionStatus, 'ACTIVE' | 'PENDING' | 'ENDED'>;
 
 export interface AuctionListFilters {
   status: AuctionTabStatus;
   search?: string;
+  categoryId?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  sort?: AuctionSort;
 }
 
 export const auctionKeys = {
@@ -42,6 +47,10 @@ export const auctionKeys = {
       {
         status: filters.status,
         search: filters.search?.trim() ?? '',
+        categoryId: filters.categoryId ?? null,
+        minPrice: filters.minPrice?.trim() || null,
+        maxPrice: filters.maxPrice?.trim() || null,
+        sort: filters.sort ?? 'newest',
       },
     ] as const,
   details: () => [...auctionKeys.all, 'detail'] as const,
@@ -50,10 +59,12 @@ export const auctionKeys = {
 };
 
 /**
- * Infinite-scroll query for GET /api/auctions with status tab & search filters.
+ * Infinite-scroll query for GET /api/auctions with status tab, search, category, price range & sort.
  */
 export function useAuctionsInfiniteQuery(filters: AuctionListFilters) {
   const normalizedSearch = filters.search?.trim() ?? '';
+  const normalizedMinPrice = filters.minPrice?.trim() || undefined;
+  const normalizedMaxPrice = filters.maxPrice?.trim() || undefined;
 
   const query = useInfiniteQuery<
     AuctionPage,
@@ -65,14 +76,22 @@ export function useAuctionsInfiniteQuery(filters: AuctionListFilters) {
     queryKey: auctionKeys.list({
       status: filters.status,
       search: normalizedSearch,
+      categoryId: filters.categoryId,
+      minPrice: normalizedMinPrice,
+      maxPrice: normalizedMaxPrice,
+      sort: filters.sort,
     }),
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       getAuctions({
         page: pageParam,
         pageSize: AUCTIONS_PAGE_SIZE,
-        status: filters.status,
+        status: filters.status === 'ALL' ? undefined : filters.status,
         search: normalizedSearch || undefined,
+        categoryId: filters.categoryId || undefined,
+        minPrice: normalizedMinPrice,
+        maxPrice: normalizedMaxPrice,
+        sort: filters.sort,
       }),
     getNextPageParam: (lastPage, allPages) => {
       const loadedCount = (allPages ?? []).reduce(

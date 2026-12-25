@@ -45,13 +45,13 @@ export function BidHistoryList({
 
       {isLoading && safeBids.length === 0 ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator size="small" color={colors.vermilion} />
+          <ActivityIndicator size="small" color={colors.primary} />
           <Text style={styles.emptySubtext}>Đang tải lịch sử trả giá...</Text>
         </View>
       ) : safeBids.length === 0 ? (
         <View style={styles.emptyWrap}>
           <View style={styles.emptyIconBox}>
-            <Gavel size={18} color={colors.muted} strokeWidth={1.5} />
+            <Gavel size={18} color={colors.primary} strokeWidth={1.7} />
           </View>
           <Text style={styles.emptyTitle}>Chưa có lượt đặt giá nào</Text>
           <Text style={styles.emptySubtext}>
@@ -72,7 +72,11 @@ export function BidHistoryList({
             return (
               <View
                 key={bid.id}
-                style={[styles.row, index > 0 && styles.rowBorder]}
+                style={[
+                  styles.row,
+                  isLeaderRow && styles.rowLeader,
+                  index > 0 && styles.rowBorder,
+                ]}
               >
                 <View style={styles.leftCol}>
                   <Text
@@ -122,7 +126,7 @@ export function BidHistoryList({
               activeOpacity={0.85}
             >
               {isFetchingNextPage ? (
-                <ActivityIndicator size="small" color={colors.ink} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
                 <Text style={styles.loadMoreText}>Xem thêm lịch sử trả giá</Text>
               )}
@@ -140,7 +144,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
   },
   headerRow: {
@@ -153,24 +157,30 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.ink,
   },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.dangerBorder,
   },
   liveDot: {
     width: 6,
     height: 6,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.dangerStrong,
   },
   liveText: {
     fontFamily: fontFamily.sansSemiBold,
     fontSize: 12,
-    color: colors.vermilion,
+    color: colors.dangerStrong,
   },
   loadingWrap: {
     paddingVertical: spacing.xl,
@@ -183,22 +193,24 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   emptyIconBox: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.full,
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
   },
   emptyTitle: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
   },
   emptySubtext: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
     textAlign: 'center',
   },
@@ -206,11 +218,16 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   row: {
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+    borderRadius: radius.md,
+  },
+  rowLeader: {
+    backgroundColor: colors.surfaceLow,
   },
   rowBorder: {
     borderTopWidth: layout.borderWidth,
@@ -229,7 +246,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sansSemiBold,
   },
   bidderNameMine: {
-    color: colors.emerald,
+    color: colors.emeraldStrong,
   },
   timeText: {
     fontFamily: fontFamily.sansRegular,
@@ -249,19 +266,20 @@ const styles = StyleSheet.create({
   },
   amountTextLeader: {
     fontFamily: fontFamily.monoBold,
+    color: colors.primary,
   },
   amountTextMine: {
-    color: colors.emerald,
+    color: colors.emeraldStrong,
   },
   leaderTag: {
     fontFamily: fontFamily.sansSemiBold,
     fontSize: 11,
   },
   leaderTagMine: {
-    color: colors.emerald,
+    color: colors.emeraldStrong,
   },
   leaderTagDefault: {
-    color: colors.muted,
+    color: colors.primary,
   },
   loadMoreBtn: {
     marginTop: spacing.sm,
@@ -269,16 +287,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surfaceLow,
     alignItems: 'center',
     justifyContent: 'center',
   },
   loadMoreText: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 13,
-    color: colors.ink,
+    fontSize: 14,
+    color: colors.primary,
   },
 });
 
 export default BidHistoryList;
-

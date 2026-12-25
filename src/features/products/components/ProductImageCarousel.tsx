@@ -125,7 +125,7 @@ export function ProductImageCarousel({ images }: ProductImageCarouselProps) {
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     borderBottomWidth: layout.borderWidth,
     borderBottomColor: colors.hairline,
     overflow: 'hidden',

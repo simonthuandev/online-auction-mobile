@@ -7,7 +7,9 @@ import {
   type Category,
   type CategoryPage,
   type Product,
+  type ProductCondition,
   type ProductPage,
+  type ProductSort,
   type ProductStatus,
 } from '../../../api/product.api';
 import type { AppApiError } from '../../../api/client';
@@ -15,25 +17,53 @@ import type { AppApiError } from '../../../api/client';
 const PRODUCTS_PAGE_SIZE = 12;
 const CATEGORIES_PAGE_SIZE = 100;
 
+export type PublicProductStatus = Exclude<ProductStatus, 'DRAFT'>;
+
 export interface ProductListFilters {
   categoryId?: string;
+  statuses?: PublicProductStatus[];
   status?: ProductStatus;
+  condition?: ProductCondition;
+  hasAppraisal?: boolean;
+  sellerId?: string;
+  sort?: ProductSort;
   search?: string;
+}
+
+function normalizeStatusParam(filters: ProductListFilters): string | undefined {
+  if (Array.isArray(filters.statuses) && filters.statuses.length > 0) {
+    const uniquePublic = Array.from(
+      new Set(filters.statuses.filter((s) => (s as ProductStatus) !== 'DRAFT'))
+    ).sort();
+    if (uniquePublic.length > 0) {
+      return uniquePublic.join(',');
+    }
+  }
+  return filters.status;
 }
 
 export const productKeys = {
   all: ['products'] as const,
   categories: () => [...productKeys.all, 'categories'] as const,
   lists: () => [...productKeys.all, 'list'] as const,
-  list: (filters: ProductListFilters) =>
-    [
+  list: (filters: ProductListFilters) => {
+    const statusParam = normalizeStatusParam(filters);
+    return [
       ...productKeys.lists(),
       {
         categoryId: filters.categoryId ?? null,
-        status: filters.status ?? null,
+        status: statusParam ?? null,
+        condition: filters.condition ?? null,
+        hasAppraisal:
+          typeof filters.hasAppraisal === 'boolean'
+            ? String(filters.hasAppraisal)
+            : null,
+        sellerId: filters.sellerId ?? null,
+        sort: filters.sort ?? 'newest',
         search: filters.search?.trim() ?? '',
       },
-    ] as const,
+    ] as const;
+  },
   details: () => [...productKeys.all, 'detail'] as const,
   detail: (id: string) => [...productKeys.details(), id] as const,
 };
@@ -75,6 +105,13 @@ export function useCategoriesQuery() {
  */
 export function useProductsInfiniteQuery(filters: ProductListFilters) {
   const normalizedSearch = filters.search?.trim() ?? '';
+  const statusParam = normalizeStatusParam(filters);
+  const hasAppraisalParam =
+    filters.hasAppraisal === true
+      ? 'true'
+      : filters.hasAppraisal === false
+        ? 'false'
+        : undefined;
 
   const query = useInfiniteQuery<
     ProductPage,
@@ -85,7 +122,12 @@ export function useProductsInfiniteQuery(filters: ProductListFilters) {
   >({
     queryKey: productKeys.list({
       categoryId: filters.categoryId,
+      statuses: filters.statuses,
       status: filters.status,
+      condition: filters.condition,
+      hasAppraisal: filters.hasAppraisal,
+      sellerId: filters.sellerId,
+      sort: filters.sort,
       search: normalizedSearch,
     }),
     initialPageParam: 1,
@@ -94,7 +136,11 @@ export function useProductsInfiniteQuery(filters: ProductListFilters) {
         page: pageParam,
         pageSize: PRODUCTS_PAGE_SIZE,
         categoryId: filters.categoryId,
-        status: filters.status,
+        status: statusParam,
+        condition: filters.condition,
+        hasAppraisal: hasAppraisalParam,
+        sellerId: filters.sellerId,
+        sort: filters.sort,
         search: normalizedSearch || undefined,
       }),
     getNextPageParam: (lastPage, allPages) => {
