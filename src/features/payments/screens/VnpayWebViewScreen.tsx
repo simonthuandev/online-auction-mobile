@@ -210,7 +210,7 @@ function VnpayWebViewScreenContent() {
 
           {isInitialLoading ? (
             <View style={styles.loadingOverlay} pointerEvents="none">
-              <ActivityIndicator size="large" color={colors.vermilion} />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={styles.loadingText}>Đang kết nối cổng thanh toán VNPay...</Text>
             </View>
           ) : null}
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
   },
   webViewWrap: {
     flex: 1,

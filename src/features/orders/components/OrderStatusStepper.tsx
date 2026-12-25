@@ -2,24 +2,26 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Check, XCircle } from 'lucide-react-native';
 import type { OrderStatus } from '../../../api/order.api';
-import { colors, fontFamily, radius, spacing } from '../../../theme';
+import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 
 const STEPS = [
   { key: 'WON', label: 'Thắng phiên' },
   { key: 'PENDING', label: 'Chờ thanh toán' },
-  { key: 'PAID', label: 'Đã thanh toán' },
-  { key: 'COMPLETED', label: 'Hoàn tất' },
+  { key: 'SETTLED', label: 'Đã thanh toán & Hoàn tất' },
 ] as const;
 
 export interface OrderStatusStepperProps {
   status: OrderStatus;
 }
 
+/**
+ * 3-step MVP order lifecycle stepper aligned with backend reality & Auction Trust theme.
+ */
 export function OrderStatusStepper({ status }: OrderStatusStepperProps) {
   if (status === 'CANCELLED') {
     return (
       <View style={styles.cancelledBanner}>
-        <XCircle size={18} color={colors.vermilion} strokeWidth={1.5} />
+        <XCircle size={18} color={colors.dangerStrong} strokeWidth={1.8} />
         <View style={styles.cancelledTextCol}>
           <Text style={styles.cancelledTitle}>Đơn hàng đã bị hủy</Text>
           <Text style={styles.cancelledSubtitle}>
@@ -30,8 +32,7 @@ export function OrderStatusStepper({ status }: OrderStatusStepperProps) {
     );
   }
 
-  const activeIndex =
-    status === 'COMPLETED' ? 4 : status === 'PAID' ? 2 : 1;
+  const activeIndex = status === 'PAID' || status === 'COMPLETED' ? 3 : 1;
 
   return (
     <View style={styles.row}>
@@ -76,7 +77,7 @@ export function OrderStatusStepper({ status }: OrderStatusStepperProps) {
               ]}
             >
               {isDone ? (
-                <Check size={14} color={colors.white} strokeWidth={2} />
+                <Check size={14} color={colors.white} strokeWidth={2.4} />
               ) : (
                 <Text
                   style={[
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     position: 'relative',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   connector: {
     position: 'absolute',
@@ -149,12 +150,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   circleDone: {
-    backgroundColor: colors.emerald,
-    borderColor: colors.emerald,
+    backgroundColor: colors.emeraldStrong,
+    borderColor: colors.emeraldStrong,
   },
   circleCurrent: {
-    backgroundColor: colors.surface,
-    borderColor: colors.vermilion,
+    backgroundColor: colors.primaryContainer,
+    borderColor: colors.primary,
   },
   circleIdle: {
     backgroundColor: colors.surface,
@@ -166,23 +167,23 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   circleNumberCurrent: {
-    color: colors.vermilion,
+    color: colors.primary,
   },
   circleNumberIdle: {
     color: colors.muted,
   },
   stepLabel: {
     marginTop: spacing.sm,
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 16,
     textAlign: 'center',
   },
   stepLabelCurrent: {
-    fontFamily: fontFamily.sansSemiBold,
-    color: colors.ink,
+    fontFamily: fontFamily.sansBold,
+    color: colors.primary,
   },
   stepLabelDone: {
-    fontFamily: fontFamily.sansMedium,
+    fontFamily: fontFamily.sansSemiBold,
     color: colors.ink,
   },
   stepLabelIdle: {
@@ -194,7 +195,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.dangerBorder,
     borderRadius: radius.md,
     padding: spacing.md,
   },
@@ -204,15 +207,14 @@ const styles = StyleSheet.create({
   },
   cancelledTitle: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 13,
-    color: colors.vermilion,
+    fontSize: 14,
+    color: colors.dangerStrong,
   },
   cancelledSubtitle: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
   },
 });
 
 export default OrderStatusStepper;
-

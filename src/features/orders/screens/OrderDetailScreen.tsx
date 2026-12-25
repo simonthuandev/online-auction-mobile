@@ -26,11 +26,16 @@ import {
 } from '../../../components';
 import { generateIdempotencyKey } from '../../../lib/idempotency';
 import { formatVnd } from '../../../lib/money';
+import { formatLocalTime } from '../../../lib/time';
 import type { AppNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { formatShortAuctionCode } from '../../auctions/utils/auctionHelper';
-import { hasPendingVnpayUrl, isSafeHttpUrl } from '../../payments/utils/vnpayHelper';
+import {
+  isPaymentExpired,
+  isSafeHttpUrl,
+  resolvePaymentMethod,
+} from '../../payments/utils/vnpayHelper';
 import { OrderStatusStepper } from '../components/OrderStatusStepper';
 import { PaymentPanel } from '../components/PaymentPanel';
 import {
@@ -81,6 +86,7 @@ function OrderDetailScreenContent() {
 
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('COD');
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const pendingKeyRef = useRef<{ orderId: string; method: PaymentMethod; key: string } | null>(
     null
   );
@@ -105,7 +111,10 @@ function OrderDetailScreenContent() {
 
   const handleRefresh = useCallback(() => {
     if (!isAuthenticated) return;
-    void Promise.all([refetchOrder(), refetchPayment()]);
+    setIsManualRefreshing(true);
+    void Promise.all([refetchOrder(), refetchPayment()]).finally(() => {
+      setIsManualRefreshing(false);
+    });
   }, [isAuthenticated, refetchOrder, refetchPayment]);
 
   const handleOpenVnpayWebView = useCallback(
@@ -190,7 +199,7 @@ function OrderDetailScreenContent() {
 
     Alert.alert(
       'Xác nhận yêu cầu thanh toán COD',
-      `Tạo yêu cầu thanh toán khi nhận hàng cho đơn ${formatShortOrderCode(order.id)} với số tiền ${formatVnd(order.totalAmount)}?`,
+      `Tạo yêu cầu thanh toán COD (100% giá trị đơn hàng) cho đơn ${formatShortOrderCode(order.id)} với số tiền ${formatVnd(order.totalAmount)}?\n\nLưu ý: sau khi tạo sẽ không thể tự hủy, đơn hàng chờ quản trị viên xác nhận thu tiền mặt trong hạn 7 ngày.`,
       [
         { text: 'Hủy', style: 'cancel' },
         {
@@ -267,14 +276,20 @@ function OrderDetailScreenContent() {
 
   const isBuyer = isOrderBuyer(order, user?.id);
   const roleLabel = getOrderRoleLabel(order, user?.id);
+  const resolvedMethod = resolvePaymentMethod(payment);
+  const paymentExpired = isPaymentExpired(payment);
+  const effectivePaymentStatus =
+    paymentExpired && payment?.status === 'PENDING' ? 'EXPIRED' : payment?.status;
   const canCreatePayment =
     isBuyer &&
     order.status === 'PENDING_PAYMENT' &&
-    (!payment || payment.status === 'FAILED' || payment.status === 'EXPIRED');
+    (!payment || effectivePaymentStatus === 'FAILED' || effectivePaymentStatus === 'EXPIRED');
 
   const isPendingPaymentAttempt =
-    order.status === 'PENDING_PAYMENT' && payment?.status === 'PENDING';
-  const isPendingVnpay = hasPendingVnpayUrl(payment);
+    order.status === 'PENDING_PAYMENT' && effectivePaymentStatus === 'PENDING';
+  const isPendingVnpay = isPendingPaymentAttempt && resolvedMethod === 'VNPAY';
+  const canResumeVnpay = isPendingVnpay && isSafeHttpUrl(payment?.paymentUrl);
+  const createdAtLabel = order.createdAt ? formatLocalTime(order.createdAt) : null;
 
   return (
     <View style={styles.container}>
@@ -284,14 +299,14 @@ function OrderDetailScreenContent() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={orderQuery.isRefetching || paymentQuery.isRefetching}
+            refreshing={isManualRefreshing}
             onRefresh={handleRefresh}
-            tintColor={colors.vermilion}
-            colors={[colors.vermilion]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
-        {/* Order Header & Stepper */}
+        {/* Order Header & 3-Step MVP Stepper */}
         <View style={styles.card}>
           <View style={styles.topRow}>
             <View style={styles.topLeft}>
@@ -309,6 +324,10 @@ function OrderDetailScreenContent() {
             </View>
             <StatusBadge domain="order" value={order.status} />
           </View>
+
+          {createdAtLabel ? (
+            <Text style={styles.createdAtText}>Ngày tạo: {createdAtLabel}</Text>
+          ) : null}
 
           <OrderStatusStepper status={order.status} />
         </View>
@@ -441,7 +460,7 @@ function OrderDetailScreenContent() {
               </Text>
             </View>
 
-            {isPendingVnpay && isBuyer && payment?.paymentUrl ? (
+            {canResumeVnpay && isBuyer && payment?.paymentUrl ? (
               <TouchableOpacity
                 style={styles.payButton}
                 onPress={() => handleOpenVnpayWebView(payment.paymentUrl as string)}
@@ -504,7 +523,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -526,13 +545,19 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
+  createdAtText: {
+    fontFamily: fontFamily.sansRegular,
+    fontSize: 12,
+    color: colors.subtle,
+    marginTop: -spacing.xs,
+  },
   rolePill: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
+    paddingVertical: 3,
+    borderRadius: radius.full,
   },
   roleBuyer: {
-    backgroundColor: colors.inkSoft,
+    backgroundColor: colors.primaryContainer,
   },
   roleSeller: {
     backgroundColor: colors.amberSoft,
@@ -542,10 +567,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   roleTextBuyer: {
-    color: colors.ink,
+    color: colors.onPrimaryContainer,
   },
   roleTextSeller: {
-    color: colors.amber,
+    color: colors.amberStrong,
   },
   snapshotRow: {
     flexDirection: 'row',
@@ -557,11 +582,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   thumbWrap: {
-    width: 64,
-    height: 64,
+    width: 68,
+    height: 68,
     borderRadius: radius.md,
     overflow: 'hidden',
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     flexShrink: 0,
@@ -649,14 +674,14 @@ const styles = StyleSheet.create({
   },
   totalValue: {
     fontFamily: fontFamily.monoBold,
-    fontSize: 20,
-    color: colors.vermilion,
+    fontSize: 22,
+    color: colors.primary,
     fontVariant: ['tabular-nums'],
   },
   footerSafe: {
     backgroundColor: colors.surface,
     borderTopWidth: layout.borderWidth,
-    borderTopColor: colors.ink,
+    borderTopColor: colors.hairline,
   },
   footerBar: {
     paddingHorizontal: spacing.lg,
@@ -678,19 +703,19 @@ const styles = StyleSheet.create({
   footerAmount: {
     fontFamily: fontFamily.monoBold,
     fontSize: 16,
-    color: colors.ink,
+    color: colors.primary,
     fontVariant: ['tabular-nums'],
   },
   footerPendingText: {
     fontFamily: fontFamily.sansSemiBold,
     fontSize: 13,
-    color: colors.amber,
+    color: colors.amberStrong,
   },
   payButton: {
     minHeight: 48,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -707,7 +732,7 @@ const styles = StyleSheet.create({
     minHeight: layout.minTouchTarget,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     flexDirection: 'row',

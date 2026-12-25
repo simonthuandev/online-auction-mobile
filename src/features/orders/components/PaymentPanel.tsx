@@ -12,8 +12,13 @@ import type { Order } from '../../../api/order.api';
 import type { Payment, PaymentMethod } from '../../../api/payment.api';
 import { Skeleton, StatusBadge } from '../../../components';
 import { formatVnd } from '../../../lib/money';
+import { formatLocalTime } from '../../../lib/time';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
-import { hasPendingVnpayUrl } from '../../payments/utils/vnpayHelper';
+import {
+  isPaymentExpired,
+  isSafeHttpUrl,
+  resolvePaymentMethod,
+} from '../../payments/utils/vnpayHelper';
 import { formatShortPaymentCode, isVnpayEnabled } from '../utils/orderHelper';
 
 export interface PaymentPanelProps {
@@ -42,11 +47,19 @@ export function PaymentPanel({
   onResumeVnpay,
 }: PaymentPanelProps) {
   const vnpayEnabled = isVnpayEnabled();
-  const isPendingVnpay = hasPendingVnpayUrl(payment);
+  const resolvedMethod = resolvePaymentMethod(payment);
+  const expired = isPaymentExpired(payment);
+  const effectiveStatus =
+    expired && payment?.status === 'PENDING' ? 'EXPIRED' : payment?.status;
+  const canResumeVnpay =
+    effectiveStatus === 'PENDING' &&
+    resolvedMethod === 'VNPAY' &&
+    isSafeHttpUrl(payment?.paymentUrl);
+
   const canInitiateMethod =
     isBuyer &&
     order.status === 'PENDING_PAYMENT' &&
-    (!payment || payment.status === 'FAILED' || payment.status === 'EXPIRED');
+    (!payment || effectiveStatus === 'FAILED' || effectiveStatus === 'EXPIRED');
 
   return (
     <View style={styles.card}>
@@ -67,7 +80,7 @@ export function PaymentPanel({
             onPress={onRetryPaymentQuery}
             activeOpacity={0.85}
           >
-            <RotateCcw size={14} color={colors.ink} strokeWidth={1.5} />
+            <RotateCcw size={14} color={colors.ink} strokeWidth={1.7} />
             <Text style={styles.retryBtnText}>Thử lại</Text>
           </TouchableOpacity>
         </View>
@@ -78,13 +91,25 @@ export function PaymentPanel({
         <View style={styles.paymentRecordBox}>
           <View style={styles.recordHeader}>
             <Text style={styles.recordCode}>{formatShortPaymentCode(payment.id)}</Text>
-            <StatusBadge domain="payment" value={payment.status} />
+            <View style={styles.recordBadges}>
+              {resolvedMethod ? (
+                <StatusBadge domain="paymentMethod" value={resolvedMethod} />
+              ) : null}
+              <StatusBadge domain="payment" value={effectiveStatus} />
+            </View>
           </View>
 
           <View style={styles.recordRow}>
             <Text style={styles.recordLabel}>Số tiền thanh toán</Text>
             <Text style={styles.recordAmount}>{formatVnd(payment.amount)}</Text>
           </View>
+
+          {payment.expiresAt ? (
+            <View style={styles.recordRow}>
+              <Text style={styles.recordLabel}>Hạn thanh toán</Text>
+              <Text style={styles.recordMeta}>{formatLocalTime(payment.expiresAt)}</Text>
+            </View>
+          ) : null}
 
           <View style={styles.recordRow}>
             <Text style={styles.recordLabel}>Mã tham chiếu</Text>
@@ -93,58 +118,59 @@ export function PaymentPanel({
             </Text>
           </View>
 
-          {payment.status === 'PENDING' ? (
-            isPendingVnpay ? (
+          {effectiveStatus === 'PENDING' ? (
+            resolvedMethod === 'VNPAY' ? (
               <View style={styles.pendingVnpayWrap}>
                 <View style={styles.noticeAmber}>
-                  <Clock size={16} color={colors.amber} strokeWidth={1.5} />
+                  <Clock size={16} color={colors.amberStrong} strokeWidth={1.8} />
                   <Text style={styles.noticeAmberText}>
-                    Yêu cầu thanh toán VNPay đang chờ hoàn tất. Nếu bạn vừa thanh toán xong, hệ thống sẽ tự động cập nhật sau khi nhận IPN.
+                    Yêu cầu thanh toán VNPay đang chờ hoàn tất. Nếu bạn vừa thanh toán xong,
+                    hệ thống sẽ tự động cập nhật sau khi nhận IPN.
                   </Text>
                 </View>
 
-                {isBuyer && onResumeVnpay && payment.paymentUrl ? (
+                {isBuyer && onResumeVnpay && canResumeVnpay && payment.paymentUrl ? (
                   <TouchableOpacity
                     style={styles.resumeVnpayBtn}
                     onPress={() => onResumeVnpay(payment.paymentUrl as string)}
                     activeOpacity={0.85}
                     accessibilityRole="button"
                   >
-                    <CreditCard size={16} color={colors.white} strokeWidth={1.5} />
+                    <CreditCard size={16} color={colors.white} strokeWidth={1.8} />
                     <Text style={styles.resumeVnpayBtnText}>Tiếp tục thanh toán VNPay</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
             ) : (
               <View style={styles.noticeAmber}>
-                <Clock size={16} color={colors.amber} strokeWidth={1.5} />
+                <Clock size={16} color={colors.amberStrong} strokeWidth={1.8} />
                 <Text style={styles.noticeAmberText}>
-                  Yêu cầu thanh toán COD đang chờ quản trị viên xác nhận thu tiền (hạn 7 ngày).
-                  Kéo xuống để cập nhật trạng thái mới nhất.
+                  Yêu cầu thanh toán COD (100% giá trị đơn hàng) đang chờ quản trị viên xác
+                  nhận thu tiền mặt (hạn 7 ngày). Kéo xuống để cập nhật trạng thái mới nhất.
                 </Text>
               </View>
             )
-          ) : payment.status === 'SUCCESS' ? (
+          ) : effectiveStatus === 'SUCCESS' ? (
             <View style={styles.noticeEmerald}>
-              <CheckCircle2 size={16} color={colors.emerald} strokeWidth={1.5} />
+              <CheckCircle2 size={16} color={colors.emeraldStrong} strokeWidth={1.8} />
               <Text style={styles.noticeEmeraldText}>
                 Thanh toán cho đơn hàng này đã được xác nhận thành công.
               </Text>
             </View>
           ) : (
             <View style={styles.noticeError}>
-              <AlertTriangle size={16} color={colors.vermilion} strokeWidth={1.5} />
+              <AlertTriangle size={16} color={colors.dangerStrong} strokeWidth={1.8} />
               <Text style={styles.noticeErrorText}>
-                {payment.status === 'EXPIRED'
-                  ? 'Yêu cầu thanh toán trước đó đã hết hạn.'
-                  : 'Thanh toán trước đó thất bại. Bạn có thể tạo lại yêu cầu mới.'}
+                {effectiveStatus === 'EXPIRED'
+                  ? 'Giao dịch thanh toán trước đó đã hết hạn. Bạn có thể chọn phương thức bên dưới để thanh toán lại.'
+                  : 'Giao dịch thanh toán trước đó thất bại. Bạn có thể tạo lại yêu cầu mới bên dưới.'}
               </Text>
             </View>
           )}
         </View>
       ) : null}
 
-      {/* Payment Method Selector (for Buyer when order is PENDING_PAYMENT and no active/paid payment exists) */}
+      {/* Payment Method Selector */}
       {canInitiateMethod ? (
         <View style={styles.methodList}>
           <TouchableOpacity
@@ -165,11 +191,15 @@ export function PaymentPanel({
             >
               {selectedMethod === 'COD' ? <View style={styles.radioInner} /> : null}
             </View>
-            <Banknote size={20} color={colors.ink} strokeWidth={1.5} />
+            <Banknote
+              size={20}
+              color={selectedMethod === 'COD' ? colors.primary : colors.ink}
+              strokeWidth={1.7}
+            />
             <View style={styles.methodInfo}>
               <Text style={styles.methodTitle}>Thanh toán khi nhận hàng (COD)</Text>
               <Text style={styles.methodSubtitle}>
-                Thanh toán đủ {formatVnd(order.totalAmount)} tiền mặt khi nhận hàng
+                Thanh toán đủ {formatVnd(order.totalAmount)} tiền mặt khi nhận hàng (hạn 7 ngày)
               </Text>
             </View>
           </TouchableOpacity>
@@ -205,8 +235,14 @@ export function PaymentPanel({
             </View>
             <CreditCard
               size={20}
-              color={vnpayEnabled ? colors.ink : colors.muted}
-              strokeWidth={1.5}
+              color={
+                !vnpayEnabled
+                  ? colors.muted
+                  : selectedMethod === 'VNPAY'
+                    ? colors.primary
+                    : colors.ink
+              }
+              strokeWidth={1.7}
             />
             <View style={styles.methodInfo}>
               <Text
@@ -227,7 +263,7 @@ export function PaymentPanel({
         </View>
       ) : !payment && !isPaymentLoading && !isPaymentError ? (
         <View style={styles.sellerWaitBox}>
-          <Clock size={16} color={colors.muted} strokeWidth={1.5} />
+          <Clock size={16} color={colors.muted} strokeWidth={1.7} />
           <Text style={styles.sellerWaitText}>
             {order.status === 'PENDING_PAYMENT'
               ? 'Người mua chưa tạo yêu cầu thanh toán cho đơn hàng này.'
@@ -244,20 +280,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
   },
   sectionTitle: {
     fontFamily: fontFamily.sansBold,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.ink,
   },
   skeletonGroup: {
     gap: spacing.sm,
   },
   errorBox: {
-    backgroundColor: colors.vermilionSoft,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.dangerBorder,
     borderRadius: radius.md,
     padding: spacing.md,
     gap: spacing.sm,
@@ -266,7 +304,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: fontFamily.sansRegular,
     fontSize: 13,
-    color: colors.vermilion,
+    color: colors.dangerStrong,
   },
   retryBtn: {
     minHeight: 36,
@@ -274,7 +312,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
-    borderColor: colors.hairline,
+    borderColor: colors.outline,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -285,7 +323,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   paymentRecordBox: {
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     borderRadius: radius.md,
@@ -296,6 +334,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  recordBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   recordCode: {
     fontFamily: fontFamily.monoSemiBold,
@@ -311,12 +357,18 @@ const styles = StyleSheet.create({
   },
   recordLabel: {
     fontFamily: fontFamily.sansRegular,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
   },
   recordAmount: {
     fontFamily: fontFamily.monoBold,
-    fontSize: 14,
+    fontSize: 15,
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+  recordMeta: {
+    fontFamily: fontFamily.monoMedium,
+    fontSize: 12,
     color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
@@ -325,7 +377,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     fontFamily: fontFamily.monoMedium,
     fontSize: 11,
-    color: colors.muted,
+    color: colors.subtle,
     fontVariant: ['tabular-nums'],
   },
   noticeAmber: {
@@ -334,15 +386,17 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
     backgroundColor: colors.amberSoft,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.amberBorder,
+    borderRadius: radius.md,
+    padding: spacing.sm + 2,
   },
   noticeAmberText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.amber,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.amberStrong,
   },
   pendingVnpayWrap: {
     gap: spacing.sm,
@@ -350,7 +404,7 @@ const styles = StyleSheet.create({
   resumeVnpayBtn: {
     minHeight: layout.minTouchTarget,
     borderRadius: radius.md,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -359,7 +413,7 @@ const styles = StyleSheet.create({
   },
   resumeVnpayBtnText: {
     fontFamily: fontFamily.sansSemiBold,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.white,
   },
   noticeEmerald: {
@@ -368,37 +422,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.emeraldSoft,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.emeraldBorder,
+    borderRadius: radius.md,
+    padding: spacing.sm + 2,
   },
   noticeEmeraldText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.emerald,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.emeraldStrong,
   },
   noticeError: {
     marginTop: spacing.xs,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
-    backgroundColor: colors.vermilionSoft,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.dangerBorder,
+    borderRadius: radius.md,
+    padding: spacing.sm + 2,
   },
   noticeErrorText: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.vermilion,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.dangerStrong,
   },
   methodList: {
     gap: spacing.sm,
   },
   methodCard: {
-    minHeight: 56,
+    minHeight: 58,
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: layout.borderWidth,
@@ -409,29 +467,31 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   methodCardSelected: {
-    borderColor: colors.ink,
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceLow,
   },
   methodCardDisabled: {
-    backgroundColor: colors.stone,
-    opacity: 0.65,
+    backgroundColor: colors.surfaceContainer,
+    opacity: 0.7,
   },
   radioOuter: {
-    width: 18,
-    height: 18,
+    width: 20,
+    height: 20,
     borderRadius: radius.full,
     borderWidth: 2,
-    borderColor: colors.hairline,
+    borderColor: colors.outline,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
   radioOuterSelected: {
-    borderColor: colors.vermilion,
+    borderColor: colors.primary,
   },
   radioInner: {
-    width: 9,
-    height: 9,
+    width: 10,
+    height: 10,
     borderRadius: radius.full,
-    backgroundColor: colors.vermilion,
+    backgroundColor: colors.primary,
   },
   methodInfo: {
     flex: 1,
@@ -448,13 +508,16 @@ const styles = StyleSheet.create({
   methodSubtitle: {
     fontFamily: fontFamily.sansRegular,
     fontSize: 12,
+    lineHeight: 17,
     color: colors.muted,
   },
   sellerWaitBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.stone,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.hairline,
     borderRadius: radius.md,
     padding: spacing.md,
   },
@@ -468,4 +531,3 @@ const styles = StyleSheet.create({
 });
 
 export default PaymentPanel;
-

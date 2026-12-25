@@ -18,6 +18,7 @@ export interface MobileImageAsset {
   fileName?: string | null;
   mimeType?: string | null;
   fileSize?: number | null;
+  base64?: string | null;
 }
 
 export interface ImageAssetValidationResult {
@@ -227,26 +228,74 @@ export async function uploadImageToCloudinary(
     );
   }
 
-  const formData = new FormData();
-  formData.append('file', {
-    uri: asset.uri.trim(),
-    name: validation.normalizedName ?? 'avatar.jpg',
-    type: validation.normalizedType ?? 'image/jpeg',
-  } as unknown as Blob);
-  formData.append('api_key', sig.apiKey);
-  formData.append('timestamp', String(sig.timestamp));
-  formData.append('signature', sig.signature);
-  formData.append('folder', sig.folder);
-  formData.append('allowed_formats', allowedFormats.join(','));
-  formData.append('unique_filename', 'true');
+  const trimmedBase64 =
+    typeof asset.base64 === 'string' ? asset.base64.trim() : '';
+
+  if (trimmedBase64 && typeof asset.fileSize !== 'number') {
+    const estimatedBytes = Math.floor((trimmedBase64.length * 3) / 4);
+    if (estimatedBytes > maxFileSizeBytes) {
+      const rawMb = maxFileSizeBytes / (1024 * 1024);
+      const maxMbLabel = Number.isInteger(rawMb)
+        ? String(rawMb)
+        : rawMb.toFixed(1);
+      throw new AppApiError(
+        `Dung lượng ảnh vượt quá giới hạn ${maxMbLabel} MB.`,
+        'INVALID_FILE',
+        400
+      );
+    }
+  }
 
   let response: Response;
   try {
-    response = await fetch(sig.uploadUrl, {
-      method: 'POST',
-      body: formData,
-    });
+    if (trimmedBase64) {
+      const dataUri = trimmedBase64.startsWith('data:')
+        ? trimmedBase64
+        : `data:${validation.normalizedType ?? 'image/jpeg'};base64,${trimmedBase64}`;
+
+      response = await fetch(sig.uploadUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          file: dataUri,
+          api_key: sig.apiKey,
+          timestamp: String(sig.timestamp),
+          signature: sig.signature,
+          folder: sig.folder,
+          allowed_formats: allowedFormats.join(','),
+          unique_filename: 'true',
+        }),
+      });
+    } else {
+      const formData = new FormData();
+      formData.append('file', {
+        uri: asset.uri.trim(),
+        name: validation.normalizedName ?? 'avatar.jpg',
+        type: validation.normalizedType ?? 'image/jpeg',
+      } as unknown as Blob);
+      formData.append('api_key', sig.apiKey);
+      formData.append('timestamp', String(sig.timestamp));
+      formData.append('signature', sig.signature);
+      formData.append('folder', sig.folder);
+      formData.append('allowed_formats', allowedFormats.join(','));
+      formData.append('unique_filename', 'true');
+
+      response = await fetch(sig.uploadUrl, {
+        method: 'POST',
+        body: formData,
+      });
+    }
   } catch (err) {
+    if (__DEV__) {
+      console.warn('[CloudinaryUpload] request failed:', {
+        uploadUrl: sig.uploadUrl,
+        mode: trimmedBase64 ? 'json-base64' : 'multipart',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     const apiErr = new AppApiError(
       'Không thể kết nối tới máy chủ tải ảnh. Bạn vẫn có thể dán URL ảnh trực tiếp.',
       'ERR_NETWORK'

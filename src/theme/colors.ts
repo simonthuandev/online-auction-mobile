@@ -42,11 +42,6 @@ export const colors = {
   // Neutral helpers
   inkSoft: '#E5EEFF',
   white: '#FFFFFF',
-
-  // Temporary aliases for Stage 2 & Stage 3 files (removed in Phase 7)
-  stone: '#EFF4FF',
-  vermilion: '#DC2626',
-  vermilionSoft: '#FEF2F2',
 } as const;
 
 export type ColorToken = keyof typeof colors;

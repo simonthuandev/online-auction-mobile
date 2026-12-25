@@ -210,7 +210,8 @@ function ProfileScreenContent() {
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.85,
+      quality: 0.75,
+      base64: true,
     };
 
     const pickerResult =
@@ -233,6 +234,7 @@ function ProfileScreenContent() {
         fileName: asset.fileName,
         mimeType: asset.mimeType,
         fileSize: asset.fileSize,
+        base64: asset.base64,
       });
 
       setValue('avatarUrl', secureUrl, { shouldDirty: true, shouldValidate: true });

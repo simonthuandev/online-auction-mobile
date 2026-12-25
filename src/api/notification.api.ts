@@ -51,3 +51,45 @@ export async function markNotificationAsRead(id: string): Promise<Notification> 
   return response.data;
 }
 
+/**
+ * Marks all unread notifications as read for the authenticated user.
+ */
+export async function markAllNotificationsRead(): Promise<{ updatedCount: number }> {
+  const response = await apiClient.patch<{ updatedCount: number }>(
+    '/api/notifications/read-all'
+  );
+  return {
+    updatedCount:
+      typeof response.data?.updatedCount === 'number'
+        ? response.data.updatedCount
+        : 0,
+  };
+}
+
+/**
+ * Deletes a single notification for the authenticated user.
+ */
+export async function deleteNotification(id: string): Promise<{ deleted: boolean }> {
+  const response = await apiClient.delete<{ deleted: boolean }>(
+    `/api/notifications/${encodeURIComponent(id)}`
+  );
+  return {
+    deleted: Boolean(response.data?.deleted),
+  };
+}
+
+/**
+ * Deletes all notifications for the authenticated user.
+ */
+export async function deleteAllNotifications(): Promise<{ deletedCount: number }> {
+  const response = await apiClient.delete<{ deletedCount: number }>(
+    '/api/notifications'
+  );
+  return {
+    deletedCount:
+      typeof response.data?.deletedCount === 'number'
+        ? response.data.deletedCount
+        : 0,
+  };
+}
+

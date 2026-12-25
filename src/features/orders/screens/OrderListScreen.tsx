@@ -174,7 +174,7 @@ export default function OrderListScreen() {
     }
     return (
       <View style={styles.footerLoading}>
-        <ActivityIndicator size="small" color={colors.vermilion} />
+        <ActivityIndicator size="small" color={colors.primary} />
         <Text style={styles.footerLoadingText}>Đang tải thêm đơn hàng...</Text>
       </View>
     );
@@ -289,19 +289,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     gap: 4,
   },
   summaryLabel: {
-    fontFamily: fontFamily.sansRegular,
+    fontFamily: fontFamily.sansMedium,
     fontSize: 13,
     color: colors.muted,
   },
   summaryAmount: {
     fontFamily: fontFamily.monoBold,
-    fontSize: 22,
-    color: colors.ink,
+    fontSize: 24,
+    color: colors.primary,
     fontVariant: ['tabular-nums'],
     marginTop: 2,
   },
@@ -314,18 +314,18 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    minHeight: layout.minTouchTarget,
+    minHeight: 40,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceLow,
     borderWidth: layout.borderWidth,
     borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipActive: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipText: {
     fontFamily: fontFamily.sansMedium,
