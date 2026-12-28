@@ -1,23 +1,40 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Check, XCircle } from 'lucide-react-native';
+import { Check, CheckCircle2, XCircle } from 'lucide-react-native';
 import type { OrderStatus } from '../../../api/order.api';
+import { formatLocalTime } from '../../../lib/time';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 
 const STEPS = [
-  { key: 'WON', label: 'Thắng phiên' },
-  { key: 'PENDING', label: 'Chờ thanh toán' },
-  { key: 'SETTLED', label: 'Đã thanh toán & Hoàn tất' },
+  { key: 'CREATED', label: 'Tạo đơn' },
+  { key: 'PAYMENT', label: 'Thanh toán' },
+  { key: 'DELIVERY', label: 'Chờ giao hàng' },
+  { key: 'COMPLETED', label: 'Hoàn tất' },
 ] as const;
 
 export interface OrderStatusStepperProps {
   status: OrderStatus;
+  hasPendingCod?: boolean;
+  hasDeposit?: boolean;
+  cancellationReason?: string | null;
+  deliveredAt?: string | null;
+  completedAt?: string | null;
+  deliveryNote?: string | null;
 }
 
 /**
- * 3-step MVP order lifecycle stepper aligned with backend reality & Auction Trust theme.
+ * 4-step order & delivery lifecycle stepper (v0.3):
+ * 1. Tạo đơn -> 2. Thanh toán -> 3. Chờ giao hàng -> 4. Hoàn tất.
  */
-export function OrderStatusStepper({ status }: OrderStatusStepperProps) {
+export function OrderStatusStepper({
+  status,
+  hasPendingCod = false,
+  hasDeposit = false,
+  cancellationReason,
+  deliveredAt,
+  completedAt,
+  deliveryNote,
+}: OrderStatusStepperProps) {
   if (status === 'CANCELLED') {
     return (
       <View style={styles.cancelledBanner}>
@@ -25,17 +42,30 @@ export function OrderStatusStepper({ status }: OrderStatusStepperProps) {
         <View style={styles.cancelledTextCol}>
           <Text style={styles.cancelledTitle}>Đơn hàng đã bị hủy</Text>
           <Text style={styles.cancelledSubtitle}>
-            Đơn hàng này không còn hiệu lực thanh toán.
+            {cancellationReason?.trim() || 'Đơn hàng này không còn hiệu lực thanh toán.'}
           </Text>
+          {hasDeposit ? (
+            <Text style={styles.cancelledDepositNote}>
+              Tiền cọc đã bị tịch thu do quá hạn thanh toán.
+            </Text>
+          ) : null}
         </View>
       </View>
     );
   }
 
-  const activeIndex = status === 'PAID' || status === 'COMPLETED' ? 3 : 1;
+  const activeIndex =
+    status === 'COMPLETED'
+      ? 4
+      : status === 'PAID' || (status === 'PENDING_PAYMENT' && hasPendingCod)
+        ? 2
+        : 1;
+
+  const settledTime = completedAt ?? deliveredAt;
 
   return (
-    <View style={styles.row}>
+    <View>
+      <View style={styles.row}>
       {STEPS.map((step, index) => {
         const isDone = index < activeIndex;
         const isCurrent = index === activeIndex;
@@ -106,6 +136,22 @@ export function OrderStatusStepper({ status }: OrderStatusStepperProps) {
           </View>
         );
       })}
+      </View>
+
+      {status === 'COMPLETED' ? (
+        <View style={styles.completedBanner}>
+          <CheckCircle2 size={16} color={colors.emeraldStrong} strokeWidth={1.8} />
+          <View style={styles.cancelledTextCol}>
+            <Text style={styles.completedTitle}>
+              Đã giao hàng &amp; hoàn tất
+              {settledTime ? ` • ${formatLocalTime(settledTime)}` : ''}
+            </Text>
+            {deliveryNote?.trim() ? (
+              <Text style={styles.completedNote}>{deliveryNote.trim()}</Text>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -214,6 +260,33 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sansRegular,
     fontSize: 13,
     color: colors.muted,
+  },
+  cancelledDepositNote: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 12,
+    color: colors.dangerStrong,
+    marginTop: 2,
+  },
+  completedBanner: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.emeraldSoft,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.emeraldBorder,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  completedTitle: {
+    fontFamily: fontFamily.sansSemiBold,
+    fontSize: 13,
+    color: colors.emeraldStrong,
+  },
+  completedNote: {
+    fontFamily: fontFamily.sansRegular,
+    fontSize: 12,
+    color: colors.ink,
   },
 });
 

@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import {
   getAuctionBids,
   getAuctionById,
+  getAuctionDepositStatus,
   getAuctions,
   placeBid,
   type Auction,
@@ -18,6 +19,7 @@ import {
   type AuctionStatus,
   type Bid,
   type BidPage,
+  type MyAuctionDepositStatus,
   type PlaceBidRequest,
 } from '../../../api/auction.api';
 import type { AppApiError } from '../../../api/client';
@@ -56,7 +58,26 @@ export const auctionKeys = {
   details: () => [...auctionKeys.all, 'detail'] as const,
   detail: (id: string) => [...auctionKeys.details(), id] as const,
   bids: (id: string) => [...auctionKeys.all, 'bids', id] as const,
+  depositStatus: (id: string) => [...auctionKeys.all, 'depositStatus', id] as const,
 };
+
+/**
+ * GET /api/auctions/{id}/deposit-status (field `depositStatus`, not `status`).
+ * Only enabled for authenticated users on auctions that require a deposit.
+ */
+export function useAuctionDepositStatusQuery(
+  auctionId: string | undefined,
+  enabled: boolean
+) {
+  return useQuery<MyAuctionDepositStatus, AppApiError>({
+    queryKey: auctionKeys.depositStatus(auctionId ?? ''),
+    queryFn: () => getAuctionDepositStatus(auctionId as string),
+    enabled: enabled && Boolean(auctionId?.trim()),
+    staleTime: 15_000,
+    retry: (failureCount, error) =>
+      error?.status !== 404 && error?.status !== 403 && failureCount < 2,
+  });
+}
 
 /**
  * Infinite-scroll query for GET /api/auctions with status tab, search, category, price range & sort.
@@ -252,7 +273,22 @@ export function usePlaceBidMutation(auctionId: string) {
         void queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionId) });
         void queryClient.invalidateQueries({ queryKey: auctionKeys.bids(auctionId) });
       }
+      if (isDepositRequiredError(error)) {
+        void queryClient.invalidateQueries({ queryKey: auctionKeys.depositStatus(auctionId) });
+      }
     },
   });
+}
+
+/**
+ * Detects `403` with `details.reason === 'DEPOSIT_REQUIRED'` from POST /api/auctions/{id}/bids.
+ */
+export function isDepositRequiredError(error: AppApiError | null | undefined): boolean {
+  if (!error) return false;
+  const reason = (error.details as Record<string, unknown> | undefined)?.reason;
+  return (
+    reason === 'DEPOSIT_REQUIRED' ||
+    (error.status === 403 && error.code === 'DEPOSIT_REQUIRED')
+  );
 }
 

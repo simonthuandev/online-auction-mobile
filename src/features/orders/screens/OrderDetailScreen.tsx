@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,12 +25,13 @@ import {
   showToast,
 } from '../../../components';
 import { generateIdempotencyKey } from '../../../lib/idempotency';
-import { formatVnd } from '../../../lib/money';
+import { formatVnd, isPositiveVnd } from '../../../lib/money';
 import { formatLocalTime } from '../../../lib/time';
 import type { AppNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { formatShortAuctionCode } from '../../auctions/utils/auctionHelper';
+import { useSavedCardsQuery } from '../../payments/hooks/usePaymentMethods';
 import {
   isPaymentExpired,
   isSafeHttpUrl,
@@ -45,6 +46,7 @@ import {
 } from '../hooks/useOrders';
 import {
   formatShortOrderCode,
+  getOrderPayableAmount,
   getOrderRoleLabel,
   isOrderBuyer,
 } from '../utils/orderHelper';
@@ -85,7 +87,8 @@ function OrderDetailScreenContent() {
   const orderId = route.params?.orderId;
 
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('COD');
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('CARD');
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const pendingKeyRef = useRef<{ orderId: string; method: PaymentMethod; key: string } | null>(
     null
@@ -93,7 +96,16 @@ function OrderDetailScreenContent() {
 
   const orderQuery = useOrderDetailQuery(orderId, isAuthenticated);
   const paymentQuery = useOrderPaymentQuery(orderId, isAuthenticated);
+  const cardsQuery = useSavedCardsQuery(isAuthenticated);
   const createPaymentMutation = useCreatePaymentMutation(orderId ?? '');
+
+  const cards = useMemo(() => cardsQuery.data ?? [], [cardsQuery.data]);
+  const effectiveCardId = useMemo(() => {
+    if (selectedCardId && cards.some((c) => c.id === selectedCardId)) {
+      return selectedCardId;
+    }
+    return (cards.find((c) => c.isDefault) ?? cards[0])?.id ?? null;
+  }, [cards, selectedCardId]);
 
   const order = orderQuery.data;
   const payment = paymentQuery.data;
@@ -158,6 +170,7 @@ function OrderDetailScreenContent() {
       const createdPayment = await createPaymentMutation.mutateAsync({
         paymentMethod: selectedMethod,
         idempotencyKey,
+        ...(selectedMethod === 'CARD' && effectiveCardId ? { cardId: effectiveCardId } : {}),
       });
       pendingKeyRef.current = null;
 
@@ -187,7 +200,13 @@ function OrderDetailScreenContent() {
         setSelectedMethod('COD');
       }
     }
-  }, [createPaymentMutation, handleOpenVnpayWebView, order, selectedMethod]);
+  }, [
+    createPaymentMutation,
+    effectiveCardId,
+    handleOpenVnpayWebView,
+    order,
+    selectedMethod,
+  ]);
 
   const handleRequestPayment = useCallback(() => {
     if (!order) return;
@@ -197,9 +216,23 @@ function OrderDetailScreenContent() {
       return;
     }
 
+    if (selectedMethod === 'CARD') {
+      if (!effectiveCardId) {
+        showToast({
+          type: 'warning',
+          title: 'Chưa chọn thẻ',
+          message: 'Vui lòng chọn hoặc thêm thẻ thanh toán trước.',
+        });
+        return;
+      }
+      void executeCreatePayment();
+      return;
+    }
+
+    const payable = getOrderPayableAmount(order);
     Alert.alert(
       'Xác nhận yêu cầu thanh toán COD',
-      `Tạo yêu cầu thanh toán COD (100% giá trị đơn hàng) cho đơn ${formatShortOrderCode(order.id)} với số tiền ${formatVnd(order.totalAmount)}?\n\nLưu ý: sau khi tạo sẽ không thể tự hủy, đơn hàng chờ quản trị viên xác nhận thu tiền mặt trong hạn 7 ngày.`,
+      `Tạo yêu cầu thanh toán COD cho đơn ${formatShortOrderCode(order.id)} với số tiền cần thanh toán ${formatVnd(payable)}?\n\nLưu ý: sau khi tạo sẽ không thể tự hủy, đơn hàng chờ giao và thu tiền mặt trong hạn 7 ngày.`,
       [
         { text: 'Hủy', style: 'cancel' },
         {
@@ -210,7 +243,7 @@ function OrderDetailScreenContent() {
         },
       ]
     );
-  }, [executeCreatePayment, order, selectedMethod]);
+  }, [effectiveCardId, executeCreatePayment, order, selectedMethod]);
 
   if (!isAuthenticated) {
     return (
@@ -290,6 +323,8 @@ function OrderDetailScreenContent() {
   const isPendingVnpay = isPendingPaymentAttempt && resolvedMethod === 'VNPAY';
   const canResumeVnpay = isPendingVnpay && isSafeHttpUrl(payment?.paymentUrl);
   const createdAtLabel = order.createdAt ? formatLocalTime(order.createdAt) : null;
+  const hasDeposit = isPositiveVnd(order.depositAmount ?? '0');
+  const payableAmount = getOrderPayableAmount(order);
 
   return (
     <View style={styles.container}>
@@ -329,7 +364,15 @@ function OrderDetailScreenContent() {
             <Text style={styles.createdAtText}>Ngày tạo: {createdAtLabel}</Text>
           ) : null}
 
-          <OrderStatusStepper status={order.status} />
+          <OrderStatusStepper
+            status={order.status}
+            hasPendingCod={isPendingPaymentAttempt && resolvedMethod === 'COD'}
+            hasDeposit={hasDeposit}
+            cancellationReason={order.cancellationReason}
+            deliveredAt={order.deliveredAt}
+            completedAt={order.completedAt}
+            deliveryNote={order.deliveryNote}
+          />
         </View>
 
         {/* Product Snapshot Card */}
@@ -384,13 +427,22 @@ function OrderDetailScreenContent() {
           <Text style={styles.sectionTitle}>Tổng thanh toán</Text>
 
           <View style={styles.amountRow}>
-            <Text style={styles.amountLabel}>Giá thắng phiên</Text>
+            <Text style={styles.amountLabel}>Giá chốt phiên</Text>
             <Text style={styles.amountSubValue}>{formatVnd(order.totalAmount)}</Text>
           </View>
 
+          {hasDeposit ? (
+            <View style={styles.amountRow}>
+              <Text style={styles.amountLabel}>Cọc đã khấu trừ</Text>
+              <Text style={[styles.amountSubValue, { color: colors.emeraldStrong }]}>
+                - {formatVnd(order.depositAmount)}
+              </Text>
+            </View>
+          ) : null}
+
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Tổng thanh toán (100%)</Text>
-            <Text style={styles.totalValue}>{formatVnd(order.totalAmount)}</Text>
+            <Text style={styles.totalLabel}>Cần thanh toán</Text>
+            <Text style={styles.totalValue}>{formatVnd(payableAmount)}</Text>
           </View>
         </View>
 
@@ -407,6 +459,14 @@ function OrderDetailScreenContent() {
           isBuyer={isBuyer}
           selectedMethod={selectedMethod}
           onSelectMethod={setSelectedMethod}
+          cards={cards}
+          selectedCardId={effectiveCardId}
+          onSelectCard={setSelectedCardId}
+          isCardsLoading={cardsQuery.isLoading}
+          isCardsError={cardsQuery.isError}
+          onRetryCards={() => {
+            void cardsQuery.refetch();
+          }}
           onResumeVnpay={handleOpenVnpayWebView}
         />
       </ScrollView>
@@ -416,19 +476,24 @@ function OrderDetailScreenContent() {
         <SafeAreaView style={styles.footerSafe} edges={['bottom']}>
           <View style={styles.footerBar}>
             <View style={styles.footerAmountCol}>
-              <Text style={styles.footerLabel}>Tổng cộng</Text>
+              <Text style={styles.footerLabel}>Cần thanh toán</Text>
               <Text style={styles.footerAmount} numberOfLines={1}>
-                {formatVnd(order.totalAmount)}
+                {formatVnd(payableAmount)}
               </Text>
             </View>
 
             <TouchableOpacity
               style={[
                 styles.payButton,
-                createPaymentMutation.isPending && styles.payButtonDisabled,
+                (createPaymentMutation.isPending ||
+                  (selectedMethod === 'CARD' && !effectiveCardId)) &&
+                  styles.payButtonDisabled,
               ]}
               onPress={handleRequestPayment}
-              disabled={createPaymentMutation.isPending}
+              disabled={
+                createPaymentMutation.isPending ||
+                (selectedMethod === 'CARD' && !effectiveCardId)
+              }
               activeOpacity={0.85}
               accessibilityRole="button"
             >
@@ -436,9 +501,11 @@ function OrderDetailScreenContent() {
                 <ActivityIndicator size="small" color={colors.white} />
               ) : (
                 <Text style={styles.payButtonText} numberOfLines={1}>
-                  {selectedMethod === 'VNPAY'
-                    ? 'Thanh toán qua VNPay'
-                    : 'Yêu cầu thanh toán COD'}
+                  {selectedMethod === 'CARD'
+                    ? 'Thanh toán bằng thẻ'
+                    : selectedMethod === 'VNPAY'
+                      ? 'Thanh toán qua VNPay'
+                      : 'Yêu cầu thanh toán COD'}
                 </Text>
               )}
             </TouchableOpacity>

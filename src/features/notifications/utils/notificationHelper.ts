@@ -3,7 +3,8 @@ import { formatLocalTime } from '../../../lib/time';
 
 export type NotificationNavigationTarget =
   | { screen: 'AuctionRoom'; params: { auctionId: string } }
-  | { screen: 'OrderDetail'; params: { orderId: string } };
+  | { screen: 'OrderDetail'; params: { orderId: string } }
+  | { screen: 'SellerApplication'; params?: undefined };
 
 export type NotificationTone = 'danger' | 'primary' | 'emerald' | 'amber' | 'neutral';
 
@@ -109,6 +110,10 @@ export function resolveNotificationTarget(
   const metadata = notification.metadata;
   const auctionId = readMetadataId(metadata, 'auctionId');
   const orderId = readMetadataId(metadata, 'orderId');
+
+  if (notification.type === 'SELLER_APPLICATION_UPDATE') {
+    return { screen: 'SellerApplication' };
+  }
 
   if (notification.type === 'PAYMENT_SUCCESS' || notification.type === 'ORDER_COMPLETED') {
     if (orderId) {

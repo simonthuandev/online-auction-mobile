@@ -2,12 +2,13 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { Order } from '../../../api/order.api';
 import { AppImage, StatusBadge } from '../../../components';
-import { formatVnd } from '../../../lib/money';
+import { formatVnd, isPositiveVnd } from '../../../lib/money';
 import { formatLocalTime } from '../../../lib/time';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import { formatShortAuctionCode } from '../../auctions/utils/auctionHelper';
 import {
   formatShortOrderCode,
+  getOrderPayableAmount,
   getOrderRoleLabel,
   isOrderBuyer,
 } from '../utils/orderHelper';
@@ -23,6 +24,8 @@ export function OrderCard({ order, currentUserId, onPress }: OrderCardProps) {
   const roleLabel = getOrderRoleLabel(order, currentUserId);
   const showPayCta = isBuyer && order?.status === 'PENDING_PAYMENT';
   const createdAtLabel = order?.createdAt ? formatLocalTime(order.createdAt) : null;
+  const hasDeposit = isPositiveVnd(order?.depositAmount ?? '0');
+  const payableAmount = getOrderPayableAmount(order);
 
   return (
     <TouchableOpacity
@@ -79,8 +82,13 @@ export function OrderCard({ order, currentUserId, onPress }: OrderCardProps) {
             style={[styles.amount, order?.status === 'PENDING_PAYMENT' && styles.amountPending]}
             numberOfLines={1}
           >
-            {formatVnd(order?.totalAmount)}
+            {formatVnd(payableAmount)}
           </Text>
+          {hasDeposit ? (
+            <Text style={styles.dateText} numberOfLines={1}>
+              Giá chốt {formatVnd(order?.totalAmount)} • Đã trừ cọc {formatVnd(order?.depositAmount)}
+            </Text>
+          ) : null}
         </View>
       </View>
 

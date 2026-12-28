@@ -1,5 +1,5 @@
 import type { Order } from '../../../api/order.api';
-import { addVnd } from '../../../lib/money';
+import { addVnd, isPositiveVnd, isValidVnd, subtractVnd } from '../../../lib/money';
 
 export function formatShortOrderCode(id: string | null | undefined): string {
   if (!id || typeof id !== 'string') return '#ORD-N/A';
@@ -27,7 +27,30 @@ export function getOrderRoleLabel(
 }
 
 /**
- * Sums totalAmount across buyer's PENDING_PAYMENT orders safely using BigInt.
+ * Returns remaining payableAmount using BigInt (totalAmount - depositAmount).
+ */
+export function getOrderPayableAmount(
+  order: Pick<Order, 'totalAmount' | 'depositAmount' | 'payableAmount'> | null | undefined
+): string {
+  if (!order) return '0';
+  if (order.payableAmount && isValidVnd(order.payableAmount)) {
+    return order.payableAmount;
+  }
+  const total = order.totalAmount && isValidVnd(order.totalAmount) ? order.totalAmount : '0';
+  const deposit =
+    order.depositAmount && isValidVnd(order.depositAmount) ? order.depositAmount : '0';
+  if (!isPositiveVnd(deposit)) {
+    return total;
+  }
+  try {
+    return subtractVnd(total, deposit);
+  } catch {
+    return total;
+  }
+}
+
+/**
+ * Sums remaining payableAmount across buyer's PENDING_PAYMENT orders safely using BigInt.
  */
 export function sumPendingBuyerOrdersTotal(
   orders: Order[],
@@ -43,7 +66,7 @@ export function sumPendingBuyerOrdersTotal(
     ) {
       count += 1;
       try {
-        total = addVnd(total, order.totalAmount ?? '0');
+        total = addVnd(total, getOrderPayableAmount(order));
       } catch {
         // Ignore malformed amount string safely
       }

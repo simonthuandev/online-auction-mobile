@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Clock,
   Gavel,
+  ShieldCheck,
   Trophy,
   Wifi,
 } from 'lucide-react-native';
@@ -29,7 +30,7 @@ import {
   Skeleton,
   StatusBadge,
 } from '../../../components';
-import { formatVnd } from '../../../lib/money';
+import { formatVnd, isPositiveVnd } from '../../../lib/money';
 import { formatLocalTime } from '../../../lib/time';
 import type { AppNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { useAppSelector } from '../../../store';
@@ -46,13 +47,21 @@ import {
 import { BidBar } from '../components/BidBar';
 import { BidHistoryList } from '../components/BidHistoryList';
 import { CountdownText } from '../components/CountdownText';
+import { DepositGateBanner } from '../components/DepositGateBanner';
+import { DepositPayModal } from '../components/DepositPayModal';
 import { useAuctionSocket } from '../hooks/useAuctionSocket';
 import {
   useAuctionBidsInfiniteQuery,
+  useAuctionDepositStatusQuery,
   useAuctionDetailQuery,
   usePlaceBidMutation,
 } from '../hooks/useAuctions';
 import { formatBidderDisplay, formatShortAuctionCode } from '../utils/auctionHelper';
+import {
+  computeDepositAmount,
+  computeDepositRateBps,
+  formatSecondsLabel,
+} from '../utils/depositHelper';
 
 const MAX_ROOM_SPECS = 4;
 
@@ -80,14 +89,24 @@ function AuctionRoomScreenContent() {
   const navigation = useNavigation<AppNavigationProp>();
   const auctionId = route.params?.auctionId;
 
-  const currentUser = useAppSelector((state) => state.auth.user);
+  const { isAuthenticated, user: currentUser } = useAppSelector((state) => state.auth);
   const [priceFlash, setPriceFlash] = useState(false);
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const auctionQuery = useAuctionDetailQuery(auctionId);
   const bidsQuery = useAuctionBidsInfiniteQuery(auctionId);
   const auction = auctionQuery.data;
+
+  const requiresDepositFromAuction = Boolean(
+    (auction?.depositRateBps ?? 0) > 0 || isPositiveVnd(auction?.depositAmount ?? '0')
+  );
+  const depositStatusQuery = useAuctionDepositStatusQuery(
+    auctionId,
+    Boolean(isAuthenticated && requiresDepositFromAuction)
+  );
+  const { refetch: refetchDepositStatus } = depositStatusQuery;
 
   const { refetch: refetchAuction } = auctionQuery;
   const { refetch: refetchBids } = bidsQuery;
@@ -178,10 +197,20 @@ function AuctionRoomScreenContent() {
 
   const handleManualRefresh = useCallback(() => {
     setIsManualRefreshing(true);
-    void Promise.all([refetchAuction(), refetchBids()]).finally(() => {
+    void Promise.all([
+      refetchAuction(),
+      refetchBids(),
+      ...(isAuthenticated && requiresDepositFromAuction ? [refetchDepositStatus()] : []),
+    ]).finally(() => {
       setIsManualRefreshing(false);
     });
-  }, [refetchAuction, refetchBids]);
+  }, [
+    isAuthenticated,
+    refetchAuction,
+    refetchBids,
+    refetchDepositStatus,
+    requiresDepositFromAuction,
+  ]);
 
   const handleAutoRefresh = useCallback(() => {
     void Promise.all([refetchAuction(), refetchBids()]);
@@ -274,6 +303,37 @@ function AuctionRoomScreenContent() {
   const wonByCurrentUser = Boolean(
     isEnded && currentUser?.id && auction.winnerId === currentUser.id
   );
+
+  const depositRequired = Boolean(
+    depositStatusQuery.data?.depositRequired ?? requiresDepositFromAuction
+  );
+  const effectiveDepositBps =
+    depositStatusQuery.data?.depositRateBps ??
+    auction.depositRateBps ??
+    computeDepositRateBps(auction.startingPrice);
+  const effectiveDepositAmount =
+    depositStatusQuery.data?.depositAmount ??
+    auction.depositAmount ??
+    computeDepositAmount(auction.startingPrice, effectiveDepositBps);
+  const hasDeposit = Boolean(
+    depositStatusQuery.data?.hasDeposit || depositStatusQuery.data?.depositStatus === 'HELD'
+  );
+  const isSellerOrAdmin = Boolean(
+    currentUser?.role === 'ADMIN' || (currentUser?.id && auction.sellerId === currentUser.id)
+  );
+  const canDeposit =
+    depositRequired &&
+    !hasDeposit &&
+    !isSellerOrAdmin &&
+    (isPending || isActive);
+
+  const softCloseWindow = auction.softCloseWindowSeconds ?? 0;
+  const softCloseExtend =
+    (auction.softCloseExtendSeconds ?? 0) > 0
+      ? (auction.softCloseExtendSeconds ?? 0)
+      : softCloseWindow;
+  const extensionCount = auction.extensionCount ?? 0;
+  const maxExtensions = auction.maxExtensions ?? 10;
 
   return (
     <KeyboardAvoidingView
@@ -428,6 +488,32 @@ function AuctionRoomScreenContent() {
               </Text>
             </View>
           </View>
+
+          {/* 4-Tier Deposit Gate Banner (PENDING & ACTIVE) */}
+          {depositRequired ? (
+            <DepositGateBanner
+              depositRateBps={effectiveDepositBps}
+              depositAmount={effectiveDepositAmount}
+              hasDeposit={hasDeposit}
+              depositStatus={depositStatusQuery.data?.depositStatus ?? null}
+              canDeposit={canDeposit}
+              isAuthenticated={isAuthenticated}
+              onPressDeposit={() => setIsDepositModalOpen(true)}
+              onRequireLogin={handleRequireLogin}
+            />
+          ) : null}
+
+          {/* Anti-sniping Soft-Close Badge */}
+          {softCloseWindow > 0 ? (
+            <View style={styles.softClosePill}>
+              <ShieldCheck size={15} color={colors.primary} strokeWidth={1.75} />
+              <Text style={styles.softCloseText}>
+                Chống bắn tỉa: tự gia hạn +{formatSecondsLabel(softCloseExtend)} khi có bid
+                trong {formatSecondsLabel(softCloseWindow)} cuối • Đã gia hạn{' '}
+                {extensionCount}/{maxExtensions} lần
+              </Text>
+            </View>
+          ) : null}
 
           {/* Time & Realtime Sync Meta */}
           <View style={styles.metaFooter}>
@@ -586,8 +672,22 @@ function AuctionRoomScreenContent() {
         hasBids={hasBids}
         isLeading={isLeading}
         isSubmitting={placeBidMutation.isPending}
+        requiresDeposit={depositRequired}
+        hasDeposit={hasDeposit}
+        depositAmount={effectiveDepositAmount}
+        onOpenDepositModal={() => setIsDepositModalOpen(true)}
+        onDepositRequiredError={() => setIsDepositModalOpen(true)}
         onSubmitBid={handleSubmitBid}
         onRequireLogin={handleRequireLogin}
+      />
+
+      <DepositPayModal
+        visible={isDepositModalOpen}
+        auctionId={auction.id}
+        auctionTitle={auction.productTitle}
+        depositRateBps={effectiveDepositBps}
+        depositAmount={effectiveDepositAmount}
+        onClose={() => setIsDepositModalOpen(false)}
       />
     </KeyboardAvoidingView>
   );
@@ -946,5 +1046,23 @@ const styles = StyleSheet.create({
     borderColor: colors.hairline,
     borderRadius: radius.lg,
     gap: spacing.md,
+  },
+  softClosePill: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: layout.borderWidth,
+    borderColor: colors.primaryContainer,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  softCloseText: {
+    flex: 1,
+    fontFamily: fontFamily.sansMedium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.onPrimaryContainer,
   },
 });

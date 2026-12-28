@@ -27,6 +27,10 @@ export interface AuctionBidUpdatedPayload {
   bidTime?: string;
   createdAt?: string;
   version: number;
+  /** Soft-Close (v0.3): new endTime after a bid in the closing window. */
+  endTime?: string;
+  extended?: boolean;
+  extensionCount?: number;
 }
 
 export interface AuctionStatusChangedPayload {
@@ -186,7 +190,14 @@ export function useAuctionSocket({
           setRealtimeLeader({ bidderId: nextBidderId, version: payload.version });
         }
 
-        // Update Auction detail cache immediately
+        // Update Auction detail cache immediately (incl. Soft-Close endTime/extensionCount)
+        const nextEndTime =
+          typeof payload.endTime === 'string' && payload.endTime.trim()
+            ? payload.endTime
+            : undefined;
+        const nextExtensionCount =
+          typeof payload.extensionCount === 'number' ? payload.extensionCount : undefined;
+
         queryClient.setQueryData<Auction>(auctionKeys.detail(targetId), (existing) => {
           if (!existing) return existing;
           return {
@@ -194,8 +205,26 @@ export function useAuctionSocket({
             currentPrice: nextPrice,
             leadingBidderId: nextBidderId ?? existing.leadingBidderId,
             version: payload.version,
+            ...(nextEndTime ? { endTime: nextEndTime } : {}),
+            ...(nextExtensionCount !== undefined ? { extensionCount: nextExtensionCount } : {}),
           };
         });
+
+        if (payload.extended === true && AppState.currentState === 'active') {
+          const maxExtensions = cached?.maxExtensions;
+          const countLabel =
+            nextExtensionCount !== undefined
+              ? typeof maxExtensions === 'number' && maxExtensions > 0
+                ? ` (lần ${nextExtensionCount}/${maxExtensions})`
+                : ` (lần ${nextExtensionCount})`
+              : '';
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          showToast({
+            type: 'info',
+            title: 'Phiên vừa được gia hạn tự động',
+            message: `Chống bắn tỉa: thời gian kết thúc đã được lùi lại${countLabel}.`,
+          });
+        }
 
         // Prepend realtime bid into bids cache if we have bidder + amount, then sync with REST
         const bidTimestamp = payload.bidTime ?? payload.createdAt ?? new Date().toISOString();

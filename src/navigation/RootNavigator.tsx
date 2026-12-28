@@ -14,6 +14,9 @@ import OrderDetailScreen from '../features/orders/screens/OrderDetailScreen';
 import PaymentReturnScreen from '../features/payments/screens/PaymentReturnScreen';
 import VnpayWebViewScreen from '../features/payments/screens/VnpayWebViewScreen';
 import SellerOverviewScreen from '../features/seller/screens/SellerOverviewScreen';
+import PaymentMethodsScreen from '../features/payments/screens/PaymentMethodsScreen';
+import DepositHistoryScreen from '../features/payments/screens/DepositHistoryScreen';
+import SellerApplicationScreen from '../features/auth/screens/SellerApplicationScreen';
 import { useNotificationSocket } from '../features/notifications/hooks/useNotificationSocket';
 import { onUnauthorized } from '../api/client';
 import { showToast } from '../components';
@@ -124,6 +127,21 @@ export default function RootNavigator() {
           name="SellerOverview"
           component={SellerOverviewScreen}
           options={{ title: 'Kênh người bán' }}
+        />
+        <Stack.Screen
+          name="PaymentMethods"
+          component={PaymentMethodsScreen}
+          options={{ title: 'Phương thức thanh toán' }}
+        />
+        <Stack.Screen
+          name="DepositHistory"
+          component={DepositHistoryScreen}
+          options={{ title: 'Lịch sử đặt cọc' }}
+        />
+        <Stack.Screen
+          name="SellerApplication"
+          component={SellerApplicationScreen}
+          options={{ title: 'Đăng ký người bán' }}
         />
       </Stack.Navigator>
     </>

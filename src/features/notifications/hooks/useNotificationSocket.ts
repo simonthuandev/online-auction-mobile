@@ -20,6 +20,12 @@ import {
   isNotificationToastMuted,
 } from '../utils/notificationMute';
 import { orderKeys } from '../../orders/hooks/useOrders';
+import { auctionKeys } from '../../auctions/hooks/useAuctions';
+import { paymentMethodKeys } from '../../payments/hooks/usePaymentMethods';
+import {
+  refreshSessionRole,
+  sellerApplicationKeys,
+} from '../../auth/hooks/useSellerApplication';
 
 const MAX_SEEN_IDS = 200;
 
@@ -100,6 +106,8 @@ export function useNotificationSocket(): void {
         navigateFromRoot('AuctionRoom', target.params);
       } else if (target?.screen === 'OrderDetail') {
         navigateFromRoot('OrderDetail', target.params);
+      } else if (target?.screen === 'SellerApplication') {
+        navigateFromRoot('SellerApplication');
       } else {
         navigateFromRoot('MainTabs', { screen: 'Notifications' });
       }
@@ -172,7 +180,12 @@ export function useNotificationSocket(): void {
         triggerNotificationHaptic(payload.type);
       }
 
-      if (payload.type === 'PAYMENT_SUCCESS' || payload.type === 'AUCTION_WON') {
+      if (
+        payload.type === 'PAYMENT_SUCCESS' ||
+        payload.type === 'AUCTION_WON' ||
+        payload.type === 'ORDER_COMPLETED' ||
+        payload.type === 'DEPOSIT_FORFEITED'
+      ) {
         void queryClient.invalidateQueries({ queryKey: orderKeys.all });
         const rawOrderId =
           payload.metadata && typeof payload.metadata === 'object'
@@ -182,6 +195,37 @@ export function useNotificationSocket(): void {
         if (orderId) {
           void queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
           void queryClient.invalidateQueries({ queryKey: orderKeys.payment(orderId) });
+        }
+      }
+
+      if (
+        payload.type === 'DEPOSIT_HELD' ||
+        payload.type === 'DEPOSIT_REFUNDED' ||
+        payload.type === 'DEPOSIT_FORFEITED'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: paymentMethodKeys.depositsRoot() });
+        const rawAuctionId =
+          payload.metadata && typeof payload.metadata === 'object'
+            ? (payload.metadata as Record<string, unknown>).auctionId
+            : undefined;
+        const auctionId = typeof rawAuctionId === 'string' ? rawAuctionId.trim() : '';
+        if (auctionId) {
+          void queryClient.invalidateQueries({
+            queryKey: auctionKeys.depositStatus(auctionId),
+          });
+        }
+      }
+
+      if (payload.type === 'SELLER_APPLICATION_UPDATE') {
+        void queryClient.invalidateQueries({ queryKey: sellerApplicationKeys.all });
+        const rawStatus =
+          payload.metadata && typeof payload.metadata === 'object'
+            ? (payload.metadata as Record<string, unknown>).status
+            : undefined;
+        if (rawStatus === 'APPROVED') {
+          void refreshSessionRole(queryClient, dispatch).catch((err) => {
+            console.warn('[useNotificationSocket] Role refresh warning:', err);
+          });
         }
       }
 

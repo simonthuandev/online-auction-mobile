@@ -16,6 +16,7 @@ import {
   LogIn,
   Minus,
   Plus,
+  Wallet,
 } from 'lucide-react-native';
 import type { Auction } from '../../../api/auction.api';
 import type { AppApiError } from '../../../api/client';
@@ -24,6 +25,7 @@ import { compareVnd, formatVnd, isValidVnd } from '../../../lib/money';
 import { formatLocalTime, getRemainingMs } from '../../../lib/time';
 import { useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
+import { isDepositRequiredError } from '../hooks/useAuctions';
 import {
   computeMinBidAmount,
   computeStepBidAmount,
@@ -40,6 +42,11 @@ export interface BidBarProps {
   hasBids: boolean;
   isLeading: boolean;
   isSubmitting: boolean;
+  requiresDeposit?: boolean;
+  hasDeposit?: boolean;
+  depositAmount?: string;
+  onOpenDepositModal?: () => void;
+  onDepositRequiredError?: () => void;
   onSubmitBid: (amount: string, idempotencyKey: string) => Promise<void>;
   onRequireLogin: () => void;
 }
@@ -49,6 +56,11 @@ export function BidBar({
   hasBids,
   isLeading,
   isSubmitting,
+  requiresDeposit = false,
+  hasDeposit = true,
+  depositAmount,
+  onOpenDepositModal,
+  onDepositRequiredError,
   onSubmitBid,
   onRequireLogin,
 }: BidBarProps) {
@@ -153,6 +165,12 @@ export function BidBar({
         pendingAttemptRef.current = null;
       }
 
+      if (isDepositRequiredError(apiErr)) {
+        setBidError('Phiên này yêu cầu nộp cọc trước khi đặt giá.');
+        onDepositRequiredError?.();
+        return;
+      }
+
       const message =
         apiErr?.status === 409
           ? apiErr.message || 'Giá đã thay đổi hoặc bạn đang dẫn đầu. Đang cập nhật lại giá mới.'
@@ -254,6 +272,29 @@ export function BidBar({
               </Text>
             </View>
           </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // 4b. Deposit required but not yet held -> lock bid & prompt deposit
+  if (requiresDeposit && !hasDeposit) {
+    return (
+      <SafeAreaView style={styles.safeFooter} edges={['bottom']}>
+        <View style={styles.guestWrap}>
+          <View style={styles.guestTextCol}>
+            <Text style={styles.guestLabel}>Yêu cầu đặt cọc</Text>
+            <Text style={styles.guestMinPrice}>{formatVnd(depositAmount ?? '0')}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.loginBtn}
+            onPress={onOpenDepositModal}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Wallet size={16} color={colors.white} strokeWidth={1.8} />
+            <Text style={styles.loginBtnText}>Nộp cọc để mở khóa đấu giá</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );

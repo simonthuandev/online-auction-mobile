@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import {
   AlertTriangle,
@@ -9,17 +9,23 @@ import {
   RotateCcw,
 } from 'lucide-react-native';
 import type { Order } from '../../../api/order.api';
-import type { Payment, PaymentMethod } from '../../../api/payment.api';
+import type { Payment, PaymentMethod, SavedCard } from '../../../api/payment.api';
 import { Skeleton, StatusBadge } from '../../../components';
 import { formatVnd } from '../../../lib/money';
 import { formatLocalTime } from '../../../lib/time';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
+import { AddCardModal } from '../../payments/components/AddCardModal';
+import { SavedCardPicker } from '../../payments/components/SavedCardPicker';
 import {
   isPaymentExpired,
   isSafeHttpUrl,
   resolvePaymentMethod,
 } from '../../payments/utils/vnpayHelper';
-import { formatShortPaymentCode, isVnpayEnabled } from '../utils/orderHelper';
+import {
+  formatShortPaymentCode,
+  getOrderPayableAmount,
+  isVnpayEnabled,
+} from '../utils/orderHelper';
 
 export interface PaymentPanelProps {
   order: Order;
@@ -31,6 +37,12 @@ export interface PaymentPanelProps {
   isBuyer: boolean;
   selectedMethod: PaymentMethod;
   onSelectMethod: (method: PaymentMethod) => void;
+  cards?: SavedCard[];
+  selectedCardId?: string | null;
+  onSelectCard?: (cardId: string) => void;
+  isCardsLoading?: boolean;
+  isCardsError?: boolean;
+  onRetryCards?: () => void;
   onResumeVnpay?: (paymentUrl: string) => void;
 }
 
@@ -44,8 +56,16 @@ export function PaymentPanel({
   isBuyer,
   selectedMethod,
   onSelectMethod,
+  cards = [],
+  selectedCardId = null,
+  onSelectCard,
+  isCardsLoading = false,
+  isCardsError = false,
+  onRetryCards,
   onResumeVnpay,
 }: PaymentPanelProps) {
+  const [isAddCardOpen, setIsAddCardOpen] = useState(false);
+  const payableAmount = getOrderPayableAmount(order);
   const vnpayEnabled = isVnpayEnabled();
   const resolvedMethod = resolvePaymentMethod(payment);
   const expired = isPaymentExpired(payment);
@@ -145,8 +165,8 @@ export function PaymentPanel({
               <View style={styles.noticeAmber}>
                 <Clock size={16} color={colors.amberStrong} strokeWidth={1.8} />
                 <Text style={styles.noticeAmberText}>
-                  Yêu cầu thanh toán COD (100% giá trị đơn hàng) đang chờ quản trị viên xác
-                  nhận thu tiền mặt (hạn 7 ngày). Kéo xuống để cập nhật trạng thái mới nhất.
+                  Yêu cầu thanh toán COD ({formatVnd(payableAmount)}) đang chờ giao hàng và thu
+                  hộ tiền mặt (hạn 7 ngày). Kéo xuống để cập nhật trạng thái mới nhất.
                 </Text>
               </View>
             )
@@ -176,6 +196,51 @@ export function PaymentPanel({
           <TouchableOpacity
             style={[
               styles.methodCard,
+              selectedMethod === 'CARD' && styles.methodCardSelected,
+            ]}
+            onPress={() => onSelectMethod('CARD')}
+            activeOpacity={0.85}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: selectedMethod === 'CARD' }}
+          >
+            <View
+              style={[
+                styles.radioOuter,
+                selectedMethod === 'CARD' && styles.radioOuterSelected,
+              ]}
+            >
+              {selectedMethod === 'CARD' ? <View style={styles.radioInner} /> : null}
+            </View>
+            <CreditCard
+              size={20}
+              color={selectedMethod === 'CARD' ? colors.primary : colors.ink}
+              strokeWidth={1.7}
+            />
+            <View style={styles.methodInfo}>
+              <Text style={styles.methodTitle}>Thẻ đã lưu (CARD)</Text>
+              <Text style={styles.methodSubtitle}>
+                Thanh toán ngay {formatVnd(payableAmount)} bằng thẻ đã lưu
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {selectedMethod === 'CARD' ? (
+            <View style={styles.cardPickerWrap}>
+              <SavedCardPicker
+                cards={cards}
+                selectedCardId={selectedCardId}
+                onSelect={(id) => onSelectCard?.(id)}
+                onAddCard={() => setIsAddCardOpen(true)}
+                isLoading={isCardsLoading}
+                isError={isCardsError}
+                onRetry={onRetryCards}
+              />
+            </View>
+          ) : null}
+
+          <TouchableOpacity
+            style={[
+              styles.methodCard,
               selectedMethod === 'COD' && styles.methodCardSelected,
             ]}
             onPress={() => onSelectMethod('COD')}
@@ -199,7 +264,7 @@ export function PaymentPanel({
             <View style={styles.methodInfo}>
               <Text style={styles.methodTitle}>Thanh toán khi nhận hàng (COD)</Text>
               <Text style={styles.methodSubtitle}>
-                Thanh toán đủ {formatVnd(order.totalAmount)} tiền mặt khi nhận hàng (hạn 7 ngày)
+                Thanh toán {formatVnd(payableAmount)} tiền mặt khi nhận hàng (hạn 7 ngày)
               </Text>
             </View>
           </TouchableOpacity>
@@ -271,6 +336,14 @@ export function PaymentPanel({
           </Text>
         </View>
       ) : null}
+
+      <AddCardModal
+        visible={isAddCardOpen}
+        onClose={() => setIsAddCardOpen(false)}
+        onAdded={(card) => {
+          onSelectCard?.(card.id);
+        }}
+      />
     </View>
   );
 }
@@ -527,6 +600,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.muted,
+  },
+  cardPickerWrap: {
+    paddingLeft: spacing.sm,
   },
 });
 
