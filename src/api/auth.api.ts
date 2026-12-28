@@ -1,9 +1,15 @@
-import { apiClient } from './client';
+import { apiClient, AppApiError } from './client';
 import type { components, operations } from '../contracts/api.generated';
 
 export type AuthUser = components['schemas']['User'];
 export type AuthTokens = components['schemas']['Tokens'];
 export type PublicUserProfile = components['schemas']['PublicUserProfile'];
+export type SellerApplication = components['schemas']['SellerApplication'];
+export type SellerApplicationStatus = SellerApplication['status'];
+
+export type CreateSellerApplicationPayload = NonNullable<
+  operations['auth_post__api_seller-applications']['requestBody']
+>['content']['application/json'];
 
 export type LoginPayload = NonNullable<
   operations['auth_post__api_auth_login']['requestBody']
@@ -91,5 +97,31 @@ export async function getPublicUserProfile(id: string): Promise<PublicUserProfil
     `/api/users/${encodeURIComponent(id)}/public`
   );
   return response.data;
+}
+
+export async function createSellerApplication(
+  payload: CreateSellerApplicationPayload
+): Promise<SellerApplication> {
+  const response = await apiClient.post<SellerApplication>(
+    '/api/seller-applications',
+    payload
+  );
+  return response.data;
+}
+
+/**
+ * Fetches the authenticated user's latest seller application.
+ * Returns null cleanly when BE responds 404 (never applied).
+ */
+export async function getMySellerApplication(): Promise<SellerApplication | null> {
+  try {
+    const response = await apiClient.get<SellerApplication>('/api/seller-applications/me');
+    return response.data ?? null;
+  } catch (error) {
+    if (error instanceof AppApiError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
 }
 

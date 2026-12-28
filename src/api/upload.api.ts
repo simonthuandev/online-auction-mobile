@@ -2,7 +2,7 @@ import { apiClient, AppApiError, normalizeApiError } from './client';
 import type { components } from '../contracts/api.generated';
 
 export type CloudinarySignature = components['schemas']['CloudinarySignature'];
-export type UploadPurpose = 'avatar' | 'product';
+export type UploadPurpose = 'avatar' | 'product' | 'kyc';
 
 export const DEFAULT_ALLOWED_IMAGE_FORMATS = [
   'jpg',

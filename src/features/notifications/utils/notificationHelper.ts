@@ -34,16 +34,39 @@ const TYPE_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
     tone: 'emerald',
     actionHint: 'Xem đơn hàng',
   },
+  ORDER_COMPLETED: {
+    label: 'Đơn hàng hoàn tất',
+    tone: 'emerald',
+    actionHint: 'Xem đơn hàng',
+  },
+  SELLER_APPLICATION_UPDATE: {
+    label: 'Hồ sơ người bán',
+    tone: 'primary',
+    actionHint: 'Xem hồ sơ người bán',
+  },
+  DEPOSIT_HELD: {
+    label: 'Đã giữ tiền cọc',
+    tone: 'emerald',
+    actionHint: 'Xem phiên đấu giá',
+  },
+  DEPOSIT_REFUNDED: {
+    label: 'Đã hoàn tiền cọc',
+    tone: 'primary',
+    actionHint: 'Xem phiên đấu giá',
+  },
+  DEPOSIT_FORFEITED: {
+    label: 'Đã tịch thu tiền cọc',
+    tone: 'danger',
+    actionHint: 'Xem phiên đấu giá',
+  },
+  FRAUD_ALERT: {
+    label: 'Cảnh báo gian lận',
+    tone: 'danger',
+    actionHint: 'Xem phiên đấu giá',
+  },
 };
 
 export function getNotificationTypeMeta(type: string | null | undefined): NotificationTypeMeta {
-  if (type === 'FRAUD_ALERT') {
-    return {
-      label: 'Cảnh báo gian lận',
-      tone: 'danger',
-      actionHint: 'Xem phiên đấu giá',
-    };
-  }
   if (type && type in TYPE_META_MAP) {
     return TYPE_META_MAP[type as NotificationType];
   }
@@ -87,7 +110,7 @@ export function resolveNotificationTarget(
   const auctionId = readMetadataId(metadata, 'auctionId');
   const orderId = readMetadataId(metadata, 'orderId');
 
-  if (notification.type === 'PAYMENT_SUCCESS') {
+  if (notification.type === 'PAYMENT_SUCCESS' || notification.type === 'ORDER_COMPLETED') {
     if (orderId) {
       return { screen: 'OrderDetail', params: { orderId } };
     }
@@ -100,7 +123,10 @@ export function resolveNotificationTarget(
   if (
     notification.type === 'OUTBID' ||
     notification.type === 'AUCTION_WON' ||
-    notification.type === 'AUCTION_ENDED'
+    notification.type === 'AUCTION_ENDED' ||
+    notification.type === 'DEPOSIT_HELD' ||
+    notification.type === 'DEPOSIT_REFUNDED' ||
+    notification.type === 'DEPOSIT_FORFEITED'
   ) {
     if (auctionId) {
       return { screen: 'AuctionRoom', params: { auctionId } };
