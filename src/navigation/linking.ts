@@ -25,6 +25,9 @@ export const linking: LinkingOptions<RootStackParamList> = {
       OrderDetail: 'orders/:orderId',
       PaymentReturn: 'payment-return',
       SellerOverview: 'seller',
+      PaymentMethods: 'payment-methods',
+      DepositHistory: 'deposits',
+      SellerApplication: 'seller-application',
     },
   },
 };

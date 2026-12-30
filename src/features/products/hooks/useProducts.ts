@@ -131,6 +131,7 @@ export function useProductsInfiniteQuery(filters: ProductListFilters) {
       search: normalizedSearch,
     }),
     initialPageParam: 1,
+    refetchOnMount: 'always',
     queryFn: ({ pageParam }) =>
       getProducts({
         page: pageParam,

@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { Gavel, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import type { Auction, AuctionSort } from '../../../api/auction.api';
 import { EmptyState, ErrorState, Skeleton } from '../../../components';
@@ -64,6 +64,7 @@ function AuctionSkeletonList() {
 
 export default function AuctionListScreen() {
   const navigation = useNavigation<AppNavigationProp>();
+  const isFocused = useIsFocused();
   const [activeTab, setActiveTab] = useState<AuctionTabStatus>('ACTIVE');
   const [searchInput, setSearchInput] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -86,14 +87,17 @@ export default function AuctionListScreen() {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useAuctionsInfiniteQuery({
-    status: activeTab,
-    search: debouncedSearch,
-    categoryId: filters.categoryId,
-    minPrice: filters.minPrice,
-    maxPrice: filters.maxPrice,
-    sort: filters.sort,
-  });
+  } = useAuctionsInfiniteQuery(
+    {
+      status: activeTab,
+      search: debouncedSearch,
+      categoryId: filters.categoryId,
+      minPrice: filters.minPrice,
+      maxPrice: filters.maxPrice,
+      sort: filters.sort,
+    },
+    { refetchIntervalMs: isFocused ? 10_000 : false }
+  );
 
   useFocusEffect(
     useCallback(() => {

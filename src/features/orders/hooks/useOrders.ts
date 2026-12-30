@@ -50,6 +50,7 @@ export function useOrdersInfiniteQuery(status: OrderStatusFilter, enabled: boole
     queryKey: orderKeys.list(status),
     initialPageParam: 1,
     enabled,
+    refetchOnMount: 'always',
     queryFn: ({ pageParam }) =>
       getOrders({
         page: pageParam,
@@ -119,14 +120,14 @@ export function useOrderPaymentQuery(orderId: string | undefined, enabled: boole
 }
 
 /**
- * Initiates COD / VNPay payment via POST /api/payments with Idempotency-Key.
+ * Initiates CARD / COD / VNPay payment via POST /api/payments with Idempotency-Key.
  */
 export function useCreatePaymentMutation(orderId: string) {
   const queryClient = useQueryClient();
 
   return useMutation<Payment, AppApiError, Omit<CreatePaymentRequest, 'orderId'>>({
-    mutationFn: ({ paymentMethod, idempotencyKey }) =>
-      createPayment({ orderId, paymentMethod, idempotencyKey }),
+    mutationFn: ({ paymentMethod, idempotencyKey, cardId }) =>
+      createPayment({ orderId, paymentMethod, idempotencyKey, cardId }),
     onSuccess: (payment, variables) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       queryClient.setQueryData(orderKeys.payment(orderId), payment);
@@ -135,7 +136,13 @@ export function useCreatePaymentMutation(orderId: string) {
         showToast({
           type: 'success',
           title: 'Đã tạo yêu cầu thanh toán COD',
-          message: 'Vui lòng chờ quản trị viên xác nhận thu tiền COD.',
+          message: 'Vui lòng chờ quản trị viên xác nhận thu tiền COD khi giao hàng.',
+        });
+      } else if (variables.paymentMethod === 'CARD') {
+        showToast({
+          type: 'success',
+          title: 'Thanh toán bằng thẻ thành công',
+          message: 'Đơn hàng đã chuyển sang trạng thái chờ giao hàng.',
         });
       }
 

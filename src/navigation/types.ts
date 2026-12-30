@@ -31,6 +31,9 @@ export type RootStackParamList = {
       }
     | undefined;
   SellerOverview: undefined;
+  PaymentMethods: undefined;
+  DepositHistory: undefined;
+  SellerApplication: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProps<

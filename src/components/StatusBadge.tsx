@@ -9,7 +9,9 @@ export type StatusDomain =
   | 'payment'
   | 'paymentMethod'
   | 'condition'
-  | 'role';
+  | 'role'
+  | 'deposit'
+  | 'sellerApplication';
 
 export type StatusBadgeVariant = 'soft' | 'solid';
 
@@ -50,6 +52,7 @@ const STATUS_MAP: Record<StatusDomain, Record<string, StatusMeta>> = {
   paymentMethod: {
     COD: { label: 'Thanh toán COD', tone: 'neutral' },
     VNPAY: { label: 'VNPay', tone: 'primary' },
+    CARD: { label: 'Thẻ đã lưu', tone: 'primary' },
   },
   condition: {
     NEW: { label: 'Mới', tone: 'emerald' },
@@ -60,6 +63,17 @@ const STATUS_MAP: Record<StatusDomain, Record<string, StatusMeta>> = {
     USER: { label: 'Thành viên', tone: 'neutral' },
     SELLER: { label: 'Người bán', tone: 'amber' },
     ADMIN: { label: 'Quản trị viên', tone: 'danger' },
+  },
+  deposit: {
+    HELD: { label: 'Đang tạm giữ', tone: 'emerald' },
+    APPLIED: { label: 'Đã khấu trừ', tone: 'primary' },
+    REFUNDED: { label: 'Đã hoàn trả', tone: 'neutral' },
+    FORFEITED: { label: 'Đã tịch thu', tone: 'danger' },
+  },
+  sellerApplication: {
+    PENDING: { label: 'Đang chờ duyệt', tone: 'amber' },
+    APPROVED: { label: 'Đã duyệt', tone: 'emerald' },
+    REJECTED: { label: 'Từ chối', tone: 'danger' },
   },
 };
 

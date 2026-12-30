@@ -164,6 +164,10 @@ export default function NotificationListScreen() {
         navigation.navigate('OrderDetail', target.params);
         return;
       }
+      if (target?.screen === 'SellerApplication') {
+        navigation.navigate('SellerApplication');
+        return;
+      }
 
       showToast({
         type: 'info',

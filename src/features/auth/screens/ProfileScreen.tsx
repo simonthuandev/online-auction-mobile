@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,20 +12,24 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as ImagePicker from 'expo-image-picker';
 import {
   AlertCircle,
+  BadgeCheck,
   Camera,
   CheckCircle2,
   ChevronRight,
+  CreditCard,
   ImagePlus,
   Lock,
   LogOut,
   Store,
   User,
+  Wallet,
   X,
 } from 'lucide-react-native';
 import type { UpdateProfilePayload } from '../../../api/auth.api';
@@ -41,13 +45,14 @@ import {
 } from '../../../components';
 import { resetToAuthLogin } from '../../../navigation/navigationRef';
 import type { AppNavigationProp } from '../../../navigation/types';
-import { useAppSelector } from '../../../store';
+import { useAppDispatch, useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import {
   useLogoutMutation,
   useMeQuery,
   useUpdateProfileMutation,
 } from '../hooks/useAuth';
+import { syncSessionRoleIfChanged } from '../hooks/useSellerApplication';
 import { profileSchema, type ProfileFormValues } from '../schemas/auth.schema';
 
 const HTTP_URL_REGEX = /^https?:\/\/.+/i;
@@ -76,9 +81,45 @@ function ProfileSkeleton() {
   );
 }
 
+interface ProfileEntryCardProps {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}
+
+function ProfileEntryCard({ icon, title, subtitle, onPress }: ProfileEntryCardProps) {
+  return (
+    <TouchableOpacity
+      style={styles.sellerEntryCard}
+      onPress={onPress}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+    >
+      <View style={styles.sellerEntryIconWrap}>{icon}</View>
+      <View style={styles.sellerEntryMeta}>
+        <Text style={styles.sellerEntryTitle}>{title}</Text>
+        <Text style={styles.sellerEntrySubtitle}>{subtitle}</Text>
+      </View>
+      <ChevronRight size={18} color={colors.muted} strokeWidth={1.5} />
+    </TouchableOpacity>
+  );
+}
+
 function ProfileScreenContent() {
   const navigation = useNavigation<AppNavigationProp>();
+  const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
   const { isAuthenticated, user: storeUser } = useAppSelector((state) => state.auth);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) {
+        void syncSessionRoleIfChanged(queryClient, dispatch);
+      }
+    }, [dispatch, isAuthenticated, queryClient])
+  );
   const [focusedField, setFocusedField] = useState<'name' | 'avatarUrl' | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -434,24 +475,40 @@ function ProfileScreenContent() {
 
         {/* Seller Overview Entry Card (SELLER role only) */}
         {profileUser?.role === 'SELLER' ? (
-          <TouchableOpacity
-            style={styles.sellerEntryCard}
+          <ProfileEntryCard
+            icon={<Store size={20} color={colors.primary} strokeWidth={1.75} />}
+            title="Kênh người bán"
+            subtitle="Xem sản phẩm và phiên đấu giá của bạn"
             onPress={() => navigation.navigate('SellerOverview')}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="Kênh người bán"
-          >
-            <View style={styles.sellerEntryIconWrap}>
-              <Store size={20} color={colors.primary} strokeWidth={1.75} />
-            </View>
-            <View style={styles.sellerEntryMeta}>
-              <Text style={styles.sellerEntryTitle}>Kênh người bán</Text>
-              <Text style={styles.sellerEntrySubtitle}>
-                Xem sản phẩm và phiên đấu giá của bạn
-              </Text>
-            </View>
-            <ChevronRight size={18} color={colors.muted} strokeWidth={1.5} />
-          </TouchableOpacity>
+          />
+        ) : null}
+
+        {/* Seller registration entry (USER role only) */}
+        {profileUser?.role === 'USER' ? (
+          <ProfileEntryCard
+            icon={<BadgeCheck size={20} color={colors.primary} strokeWidth={1.75} />}
+            title="Đăng ký trở thành Người bán"
+            subtitle="Nộp Giấy phép kinh doanh để mở gian hàng"
+            onPress={() => navigation.navigate('SellerApplication')}
+          />
+        ) : null}
+
+        {/* Payment methods & deposit history (USER / SELLER) */}
+        {profileUser?.role === 'USER' || profileUser?.role === 'SELLER' ? (
+          <>
+            <ProfileEntryCard
+              icon={<CreditCard size={20} color={colors.primary} strokeWidth={1.75} />}
+              title="Phương thức thanh toán"
+              subtitle="Quản lý thẻ đã lưu để nộp cọc và thanh toán"
+              onPress={() => navigation.navigate('PaymentMethods')}
+            />
+            <ProfileEntryCard
+              icon={<Wallet size={20} color={colors.primary} strokeWidth={1.75} />}
+              title="Lịch sử đặt cọc"
+              subtitle="Theo dõi tiền cọc đang giữ, đã khấu trừ hoặc hoàn trả"
+              onPress={() => navigation.navigate('DepositHistory')}
+            />
+          </>
         ) : null}
 
         {/* Edit Profile Form Card */}

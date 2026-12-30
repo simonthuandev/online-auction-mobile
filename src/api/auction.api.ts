@@ -6,6 +6,8 @@ export type AuctionPage = components['schemas']['AuctionPage'];
 export type AuctionStatus = Auction['status'];
 export type Bid = components['schemas']['Bid'];
 export type BidPage = components['schemas']['BidPage'];
+export type MyAuctionDepositStatus = components['schemas']['MyAuctionDepositStatus'];
+export type AuctionDepositStatus = MyAuctionDepositStatus['depositStatus'];
 
 export type GetAuctionsParams =
   operations['auction_get__api_auctions']['parameters']['query'];
@@ -66,6 +68,15 @@ export async function getSellerAuctions(
 export async function getAuctionById(id: string): Promise<Auction> {
   const response = await apiClient.get<Auction>(
     `/api/auctions/${encodeURIComponent(id)}`
+  );
+  return response.data;
+}
+
+export async function getAuctionDepositStatus(
+  id: string
+): Promise<MyAuctionDepositStatus> {
+  const response = await apiClient.get<MyAuctionDepositStatus>(
+    `/api/auctions/${encodeURIComponent(id)}/deposit-status`
   );
   return response.data;
 }
