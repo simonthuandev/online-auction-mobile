@@ -315,9 +315,10 @@ function AuctionRoomScreenContent() {
     depositStatusQuery.data?.depositAmount ??
     auction.depositAmount ??
     computeDepositAmount(auction.startingPrice, effectiveDepositBps);
-  const hasDeposit = Boolean(
-    depositStatusQuery.data?.hasDeposit || depositStatusQuery.data?.depositStatus === 'HELD'
-  );
+  const rawDepositStatus = depositStatusQuery.data?.depositStatus ?? null;
+  const hasDeposit =
+    rawDepositStatus === 'HELD' ||
+    (Boolean(depositStatusQuery.data?.hasDeposit) && !rawDepositStatus);
   const isSellerOrAdmin = Boolean(
     currentUser?.role === 'ADMIN' || (currentUser?.id && auction.sellerId === currentUser.id)
   );

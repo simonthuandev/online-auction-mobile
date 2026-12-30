@@ -82,7 +82,10 @@ export function useAuctionDepositStatusQuery(
 /**
  * Infinite-scroll query for GET /api/auctions with status tab, search, category, price range & sort.
  */
-export function useAuctionsInfiniteQuery(filters: AuctionListFilters) {
+export function useAuctionsInfiniteQuery(
+  filters: AuctionListFilters,
+  options?: { refetchIntervalMs?: number | false }
+) {
   const normalizedSearch = filters.search?.trim() ?? '';
   const normalizedMinPrice = filters.minPrice?.trim() || undefined;
   const normalizedMaxPrice = filters.maxPrice?.trim() || undefined;
@@ -103,6 +106,8 @@ export function useAuctionsInfiniteQuery(filters: AuctionListFilters) {
       sort: filters.sort,
     }),
     initialPageParam: 1,
+    refetchOnMount: 'always',
+    refetchInterval: options?.refetchIntervalMs ?? false,
     queryFn: ({ pageParam }) =>
       getAuctions({
         page: pageParam,

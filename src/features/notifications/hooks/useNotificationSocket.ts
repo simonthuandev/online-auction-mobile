@@ -199,6 +199,14 @@ export function useNotificationSocket(): void {
       }
 
       if (
+        payload.type === 'AUCTION_WON' ||
+        payload.type === 'AUCTION_ENDED'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: paymentMethodKeys.depositsRoot() });
+        void queryClient.invalidateQueries({ queryKey: auctionKeys.all });
+      }
+
+      if (
         payload.type === 'DEPOSIT_HELD' ||
         payload.type === 'DEPOSIT_REFUNDED' ||
         payload.type === 'DEPOSIT_FORFEITED'

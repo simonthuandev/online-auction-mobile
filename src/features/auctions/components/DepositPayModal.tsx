@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ShieldCheck, Wallet, X } from 'lucide-react-native';
+import { AppApiError } from '../../../api/client';
 import { showToast } from '../../../components';
 import { generateIdempotencyKey } from '../../../lib/idempotency';
 import { formatVnd } from '../../../lib/money';
@@ -108,7 +109,35 @@ export function DepositPayModal({
       onSuccess?.();
       onClose();
     } catch (err) {
-      pendingAttemptRef.current = null;
+      const status =
+        err instanceof AppApiError
+          ? err.status
+          : (err as { status?: number } | undefined)?.status;
+      const isBusinessError =
+        status === 400 ||
+        status === 401 ||
+        status === 403 ||
+        status === 404 ||
+        status === 409;
+
+      if (isBusinessError) {
+        pendingAttemptRef.current = null;
+      }
+
+      if (status === 409) {
+        await queryClient.invalidateQueries({
+          queryKey: auctionKeys.depositStatus(auctionId),
+        });
+        showToast({
+          type: 'info',
+          title: 'Đã nộp cọc trước đó',
+          message: 'Bạn đã nộp tiền cọc cho phiên đấu giá này.',
+        });
+        onSuccess?.();
+        onClose();
+        return;
+      }
+
       const message =
         err instanceof Error && err.message
           ? err.message

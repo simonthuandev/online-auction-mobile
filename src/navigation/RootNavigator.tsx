@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { AppState, type AppStateStatus, StyleSheet, TouchableOpacity } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react-native';
 import type { RootStackParamList } from './types';
 import { resetToAuthLogin } from './navigationRef';
@@ -18,9 +19,10 @@ import PaymentMethodsScreen from '../features/payments/screens/PaymentMethodsScr
 import DepositHistoryScreen from '../features/payments/screens/DepositHistoryScreen';
 import SellerApplicationScreen from '../features/auth/screens/SellerApplicationScreen';
 import { useNotificationSocket } from '../features/notifications/hooks/useNotificationSocket';
-import { onUnauthorized } from '../api/client';
+import { syncSessionRoleIfChanged } from '../features/auth/hooks/useSellerApplication';
+import { onForbidden, onUnauthorized } from '../api/client';
 import { showToast } from '../components';
-import { useAppSelector } from '../store';
+import { useAppDispatch, useAppSelector } from '../store';
 import { colors, fontFamily, layout } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -33,6 +35,8 @@ function NotificationSocketBridge() {
 export default function RootNavigator() {
   useAuthBootstrap();
 
+  const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
   const { isLoading, isAuthenticated } = useAppSelector((state) => state.auth);
   const wasAuthenticatedRef = useRef(isAuthenticated);
 
@@ -52,6 +56,36 @@ export default function RootNavigator() {
       }
     });
   }, []);
+
+  // Keep user role synced instantly when Admin upgrades/downgrades role (app foreground or 403)
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return undefined;
+    }
+
+    const unsubscribeForbidden = onForbidden(() => {
+      if (wasAuthenticatedRef.current) {
+        void syncSessionRoleIfChanged(queryClient, dispatch, { force: true });
+      }
+    });
+
+    let currentAppState: string = AppState.currentState || 'active';
+    const appStateSub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      const returningToForeground =
+        (currentAppState === 'background' || currentAppState === 'inactive') &&
+        nextState === 'active';
+      currentAppState = nextState;
+
+      if (returningToForeground && wasAuthenticatedRef.current) {
+        void syncSessionRoleIfChanged(queryClient, dispatch);
+      }
+    });
+
+    return () => {
+      unsubscribeForbidden();
+      appStateSub.remove();
+    };
+  }, [dispatch, isAuthenticated, queryClient]);
 
   if (isLoading) {
     return <SplashScreen />;

@@ -112,6 +112,10 @@ export function resolveNotificationTarget(
   const orderId = readMetadataId(metadata, 'orderId');
 
   if (notification.type === 'SELLER_APPLICATION_UPDATE') {
+    const appStatus = readMetadataId(metadata, 'status')?.toUpperCase();
+    if (appStatus === 'PENDING') {
+      return null;
+    }
     return { screen: 'SellerApplication' };
   }
 

@@ -32,7 +32,7 @@ export function DepositGateBanner({
   onPressDeposit,
   onRequireLogin,
 }: DepositGateBannerProps) {
-  const isHeld = hasDeposit || depositStatus === 'HELD';
+  const isHeld = depositStatus === 'HELD' || (hasDeposit && !depositStatus);
   const rateLabel = formatDepositRate(depositRateBps);
   const amountLabel = formatVnd(depositAmount);
 
@@ -51,6 +51,87 @@ export function DepositGateBanner({
           </View>
           <StatusBadge domain="deposit" value={depositStatus ?? 'HELD'} />
         </View>
+      </View>
+    );
+  }
+
+  if (isAuthenticated && depositStatus === 'APPLIED') {
+    return (
+      <View style={[styles.banner, styles.bannerHeld]}>
+        <View style={styles.row}>
+          <ShieldCheck size={18} color={colors.emeraldStrong} strokeWidth={1.75} />
+          <View style={styles.meta}>
+            <Text style={[styles.title, { color: colors.emeraldStrong }]}>
+              Tiền cọc đã khấu trừ ({amountLabel})
+            </Text>
+            <Text style={styles.sub}>
+              Khoản cọc đã được khấu trừ trực tiếp vào đơn hàng thắng đấu giá.
+            </Text>
+          </View>
+          <StatusBadge domain="deposit" value="APPLIED" />
+        </View>
+      </View>
+    );
+  }
+
+  if (isAuthenticated && depositStatus === 'REFUNDED') {
+    return (
+      <View style={[styles.banner, styles.bannerNeutral]}>
+        <View style={styles.row}>
+          <ShieldCheck size={18} color={colors.primary} strokeWidth={1.75} />
+          <View style={styles.meta}>
+            <Text style={[styles.title, { color: colors.ink }]}>
+              Đã hoàn tiền cọc ({amountLabel})
+            </Text>
+            <Text style={styles.sub}>
+              Tiền cọc {rateLabel} đã được hoàn lại thẻ của bạn.
+            </Text>
+          </View>
+          <StatusBadge domain="deposit" value="REFUNDED" />
+        </View>
+
+        {canDeposit ? (
+          <TouchableOpacity
+            style={styles.cta}
+            onPress={onPressDeposit}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Wallet size={16} color={colors.white} strokeWidth={1.75} />
+            <Text style={styles.ctaText}>Nộp cọc {amountLabel}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
+  }
+
+  if (isAuthenticated && depositStatus === 'FORFEITED') {
+    return (
+      <View style={[styles.banner, styles.bannerDanger]}>
+        <View style={styles.row}>
+          <ShieldAlert size={18} color={colors.dangerStrong} strokeWidth={1.75} />
+          <View style={styles.meta}>
+            <Text style={[styles.title, { color: colors.dangerStrong }]}>
+              Tiền cọc đã bị tịch thu ({amountLabel})
+            </Text>
+            <Text style={styles.sub}>
+              Khoản cọc đã bị tịch thu do quá hạn thanh toán đơn hàng.
+            </Text>
+          </View>
+          <StatusBadge domain="deposit" value="FORFEITED" />
+        </View>
+
+        {canDeposit ? (
+          <TouchableOpacity
+            style={styles.cta}
+            onPress={onPressDeposit}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Wallet size={16} color={colors.white} strokeWidth={1.75} />
+            <Text style={styles.ctaText}>Nộp cọc {amountLabel}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -103,6 +184,14 @@ const styles = StyleSheet.create({
   bannerRequired: {
     backgroundColor: colors.amberSoft,
     borderColor: colors.amberBorder,
+  },
+  bannerNeutral: {
+    backgroundColor: colors.surfaceLow,
+    borderColor: colors.hairline,
+  },
+  bannerDanger: {
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.dangerBorder,
   },
   row: {
     flexDirection: 'row',

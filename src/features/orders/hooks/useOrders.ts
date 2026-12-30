@@ -50,6 +50,7 @@ export function useOrdersInfiniteQuery(status: OrderStatusFilter, enabled: boole
     queryKey: orderKeys.list(status),
     initialPageParam: 1,
     enabled,
+    refetchOnMount: 'always',
     queryFn: ({ pageParam }) =>
       getOrders({
         page: pageParam,

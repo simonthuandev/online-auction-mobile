@@ -30,9 +30,11 @@ export class AppApiError extends Error {
 // Auth callbacks for external subscribers (e.g. Redux store, sockets)
 type UnauthorizedListener = () => void;
 type TokenRefreshedListener = (newToken: string) => void;
+type ForbiddenListener = (details?: Record<string, unknown>) => void;
 
 const unauthorizedListeners = new Set<UnauthorizedListener>();
 const tokenRefreshedListeners = new Set<TokenRefreshedListener>();
+const forbiddenListeners = new Set<ForbiddenListener>();
 
 export const onUnauthorized = (listener: UnauthorizedListener): (() => void) => {
   unauthorizedListeners.add(listener);
@@ -42,6 +44,11 @@ export const onUnauthorized = (listener: UnauthorizedListener): (() => void) => 
 export const onTokenRefreshed = (listener: TokenRefreshedListener): (() => void) => {
   tokenRefreshedListeners.add(listener);
   return () => tokenRefreshedListeners.delete(listener);
+};
+
+export const onForbidden = (listener: ForbiddenListener): (() => void) => {
+  forbiddenListeners.add(listener);
+  return () => forbiddenListeners.delete(listener);
 };
 
 const notifyUnauthorized = () => {
@@ -60,6 +67,16 @@ const notifyTokenRefreshed = (newToken: string) => {
       listener(newToken);
     } catch (err) {
       console.error('[client] Error in tokenRefreshed listener:', err);
+    }
+  }
+};
+
+const notifyForbidden = (details?: Record<string, unknown>) => {
+  for (const listener of forbiddenListeners) {
+    try {
+      listener(details);
+    } catch (err) {
+      console.error('[client] Error in forbidden listener:', err);
     }
   }
 };
@@ -162,6 +179,15 @@ apiClient.interceptors.response.use(
         }
       } catch (refreshErr) {
         return Promise.reject(normalizeApiError(refreshErr as AxiosError<ApiErrorEnvelope>));
+      }
+    }
+
+    if (status === 403) {
+      const details = error.response?.data?.details;
+      const reason =
+        details && typeof details === 'object' ? details.reason : undefined;
+      if (reason !== 'DEPOSIT_REQUIRED') {
+        notifyForbidden(details);
       }
     }
 

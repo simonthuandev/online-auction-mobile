@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import {
   PackageSearch,
@@ -126,6 +126,12 @@ function ExploreScreenContent() {
     categoryMap,
     refetch: refetchCategories,
   } = categoriesQuery;
+
+  useFocusEffect(
+    useCallback(() => {
+      void refetchProducts();
+    }, [refetchProducts])
+  );
 
   const categoryChipData = useMemo<CategoryChipItem[]>(() => {
     const mapped = (categories ?? []).map((cat: Category) => ({

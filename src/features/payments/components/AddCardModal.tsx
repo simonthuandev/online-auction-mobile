@@ -51,21 +51,6 @@ function formatExpiryInput(raw: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2)}`;
 }
 
-function luhnValid(digits: string): boolean {
-  let sum = 0;
-  let shouldDouble = false;
-  for (let i = digits.length - 1; i >= 0; i -= 1) {
-    let digit = Number(digits[i]);
-    if (shouldDouble) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-    sum += digit;
-    shouldDouble = !shouldDouble;
-  }
-  return sum % 10 === 0;
-}
-
 interface ValidationResult {
   error: string | null;
   payload?: {
@@ -79,8 +64,8 @@ interface ValidationResult {
 
 function validateForm(form: FormState): ValidationResult {
   const digits = form.cardNumber.replace(/\D/g, '');
-  if (digits.length < 13 || digits.length > 19 || !luhnValid(digits)) {
-    return { error: 'Số thẻ không hợp lệ. Vui lòng kiểm tra lại.' };
+  if (digits.length < 13 || digits.length > 19) {
+    return { error: 'Số thẻ demo phải gồm từ 13 đến 19 chữ số.' };
   }
   const holder = form.cardHolderName.trim();
   if (holder.length < 2) {

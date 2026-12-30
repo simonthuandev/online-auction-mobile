@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,7 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as ImagePicker from 'expo-image-picker';
@@ -44,13 +45,14 @@ import {
 } from '../../../components';
 import { resetToAuthLogin } from '../../../navigation/navigationRef';
 import type { AppNavigationProp } from '../../../navigation/types';
-import { useAppSelector } from '../../../store';
+import { useAppDispatch, useAppSelector } from '../../../store';
 import { colors, fontFamily, layout, radius, spacing } from '../../../theme';
 import {
   useLogoutMutation,
   useMeQuery,
   useUpdateProfileMutation,
 } from '../hooks/useAuth';
+import { syncSessionRoleIfChanged } from '../hooks/useSellerApplication';
 import { profileSchema, type ProfileFormValues } from '../schemas/auth.schema';
 
 const HTTP_URL_REGEX = /^https?:\/\/.+/i;
@@ -107,7 +109,17 @@ function ProfileEntryCard({ icon, title, subtitle, onPress }: ProfileEntryCardPr
 
 function ProfileScreenContent() {
   const navigation = useNavigation<AppNavigationProp>();
+  const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
   const { isAuthenticated, user: storeUser } = useAppSelector((state) => state.auth);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) {
+        void syncSessionRoleIfChanged(queryClient, dispatch);
+      }
+    }, [dispatch, isAuthenticated, queryClient])
+  );
   const [focusedField, setFocusedField] = useState<'name' | 'avatarUrl' | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
