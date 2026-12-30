@@ -58,6 +58,8 @@ function OrderSkeletonList() {
 export default function OrderListScreen() {
   const navigation = useNavigation<AppNavigationProp>();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const isAdmin = user?.role === 'ADMIN';
+  const canViewOrders = isAuthenticated && !isAdmin;
   const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('ALL');
 
   const {
@@ -69,21 +71,21 @@ export default function OrderListScreen() {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useOrdersInfiniteQuery(statusFilter, isAuthenticated);
+  } = useOrdersInfiniteQuery(statusFilter, canViewOrders);
 
   // Also fetch ALL page 1 lightly for accurate pending-payment summary across filter tabs
-  const summaryQuery = useOrdersInfiniteQuery('ALL', isAuthenticated);
+  const summaryQuery = useOrdersInfiniteQuery('ALL', canViewOrders);
   const { refetch: refetchSummary } = summaryQuery;
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      if (!isAuthenticated) return;
+      if (!canViewOrders) return;
       void refetch();
       if (statusFilter !== 'ALL') {
         void refetchSummary();
       }
-    }, [isAuthenticated, refetch, refetchSummary, statusFilter])
+    }, [canViewOrders, refetch, refetchSummary, statusFilter])
   );
 
   const pendingSummary = useMemo(
@@ -92,7 +94,7 @@ export default function OrderListScreen() {
   );
 
   const handleRefresh = useCallback(() => {
-    if (!isAuthenticated) return;
+    if (!canViewOrders) return;
     setIsManualRefreshing(true);
     const task =
       statusFilter === 'ALL'
@@ -101,7 +103,7 @@ export default function OrderListScreen() {
     void task.finally(() => {
       setIsManualRefreshing(false);
     });
-  }, [isAuthenticated, refetch, refetchSummary, statusFilter]);
+  }, [canViewOrders, refetch, refetchSummary, statusFilter]);
 
   const handleEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -189,6 +191,18 @@ export default function OrderListScreen() {
           description="Theo dõi các đơn hàng bạn đã thắng đấu giá hoặc bán thành công và hoàn tất thanh toán (COD / VNPay)."
           actionLabel="Đăng nhập ngay"
           onAction={() => navigation.navigate('Auth', { screen: 'Login' })}
+        />
+      </View>
+    );
+  }
+
+  if (isAdmin) {
+    return (
+      <View style={styles.centerWrap}>
+        <EmptyState
+          icon={<Receipt size={24} color={colors.muted} strokeWidth={1.5} />}
+          title="Tài khoản Quản trị viên"
+          description="Tài khoản Quản trị viên không có đơn mua cá nhân. Vui lòng quản lý đơn hàng và giao hàng trên cổng Web Quản trị."
         />
       </View>
     );
